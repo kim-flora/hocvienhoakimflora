@@ -35,6 +35,17 @@ async function isAdmin(req:Request){
  const {data:allowed,error:allowError}=await userClient.rpc("kf_is_admin");
  return !allowError&&allowed===true;
 }
+// published/snapshot is stored one key per row; assemble it on the server.
+async function readContent(key:string){
+ if(key==="published/snapshot"){
+  const {data,error}=await service.rpc("kf_service_read_snapshot");
+  if(error)throw error;
+  return data??null;
+ }
+ const {data,error}=await service.from("kf_content").select("content_value").eq("content_key",key).maybeSingle();
+ if(error)throw error;
+ return data?.content_value??null;
+}
 const validDevice=(device:string)=>/^[a-f0-9]{64}$/.test(device);
 const normalizeName=(name:string)=>name.trim().normalize("NFC").toLocaleLowerCase("vi");
 const guestLookup=(name:string,password:string)=>hmac("guest-login:"+JSON.stringify([normalizeName(name),password]));
@@ -92,9 +103,7 @@ Deno.serve(async req=>{
    if(!await validGuest(String(b.session||""),device))return out(401,{error:"Phiên khách hết hạn hoặc đã bị thu hồi."});
    const key=String(b.key||"");
    if(!/^published\/[A-Za-z0-9_-]{1,100}$/.test(key))return out(400,{error:"Khóa nội dung không hợp lệ."});
-   const {data,error}=await service.from("kf_content").select("content_value").eq("content_key",key).maybeSingle();
-   if(error)throw error;
-   return out(200,{value:data?.content_value??null});
+   return out(200,{value:await readContent(key)});
   }
   if(action==="guest-logout"){
    const session=String(b.session||"");
@@ -131,9 +140,7 @@ Deno.serve(async req=>{
   if(action==="admin-read"){
    const key=String(b.key||"");
    if(!/^published\/[A-Za-z0-9_-]{1,100}$/.test(key))return out(400,{error:"Khóa nội dung không hợp lệ."});
-   const {data,error}=await service.from("kf_content").select("content_value").eq("content_key",key).maybeSingle();
-   if(error)throw error;
-   return out(200,{value:data?.content_value??null});
+   return out(200,{value:await readContent(key)});
   }
   return out(400,{error:"Hành động không hợp lệ."});
  }catch(e){console.error("kf-guest-access error",e instanceof Error?e.message:"unknown");return out(503,{error:"Lỗi hệ thống. Vui lòng thử lại."});}
