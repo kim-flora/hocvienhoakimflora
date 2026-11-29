@@ -1,17 +1,18 @@
 create extension if not exists pg_cron;
 
 alter table private.kf_guest_credentials
-  add column device_digest text,
-  add column expires_at timestamptz;
+  add column if not exists device_digest text,
+  add column if not exists expires_at timestamptz;
 
 update private.kf_guest_credentials
-set expires_at = created_at + interval '720 hours';
+set expires_at = created_at + interval '720 hours'
+where expires_at is null;
 
 alter table private.kf_guest_credentials
   alter column expires_at set default (now() + interval '720 hours'),
   alter column expires_at set not null;
 
-create index kf_guest_credentials_expiry_idx on private.kf_guest_credentials (expires_at);
+create index if not exists kf_guest_credentials_expiry_idx on private.kf_guest_credentials (expires_at);
 create index if not exists kf_guest_sessions_guest_id_idx on private.kf_guest_sessions (guest_id);
 
 CREATE OR REPLACE FUNCTION public.kf_server_guest(action text, p jsonb DEFAULT '{}'::jsonb)

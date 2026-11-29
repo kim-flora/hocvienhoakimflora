@@ -1,5 +1,18 @@
 function formatColorCurriculum() {
   document.addEventListener("DOMContentLoaded", () => {
+    for (const link of document.querySelectorAll("a[href]")) {
+      const href = link.getAttribute("href");
+      if (!/^https?:/i.test(href)) continue;
+      let url;
+      try { url = new URL(href); } catch { continue; }
+      if (url.hostname === "learn.chatgpt.com" && url.pathname.startsWith("/docs/")) {
+        link.replaceWith(...link.childNodes);
+      } else if (url.searchParams.get("utm_source") === "chatgpt.com") {
+        url.searchParams.delete("utm_source");
+        link.href = url.href;
+      }
+    }
+
     const list = document.getElementById("colorKnowledgeList");
     if (!list) return;
 

@@ -2,7 +2,7 @@
  * Kim Flora: explicit two-way snapshot sync between GitHub Pages browser storage
  * and the Supabase tables protected by Row Level Security (RLS).
  * NOT auto-enabled on the live site; migration must be reviewed and tested.
- * Requires a Supabase JS v2 client instance from kim-flora-client.js.
+ * The caller supplies an authenticated Supabase JS v2 client.
  *
  * Safety: no automatic destructive overwrite; download preview and backup first.
  * Only known Kim Flora content keys; NEVER sync PINs, sessions or credentials.
@@ -11,7 +11,7 @@ const DB_NAME = "kimflora_durable_v1";
 const STORE = "records";
 const IGNORE = new Set(["kimflora_auth","kimflora_owner_pin_v2","kimflora_role_v2"]);
 const PREFIX = "snapshot/";
-const matches = key => /^(kimflora_|kf_)/i.test(key) && !IGNORE.has(key) && !/auth|password|secret|token|session|pin/i.test(key);
+const matches = key => /^(kimflora_|kf_)/i.test(key) && !IGNORE.has(key) && !/(?:^|[_-])(?:auth|password|secret|token|session|pin)(?:$|[_-])/i.test(key);
 
 function openLocalDB() {
   return new Promise((resolve,reject)=>{
@@ -40,8 +40,13 @@ async function dbWrite(entries) {
   try {
     await new Promise((resolve,reject)=>{
       const tx=db.transaction(STORE,"readwrite"), obj=tx.objectStore(STORE);
-      entries.forEach(([key,value])=>obj.put(value,key));
       tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+      try {
+        entries.forEach(([key,value])=>obj.put(value,key));
+      } catch (error) {
+        tx.abort();
+        reject(error);
+      }
     });
   } finally { db.close(); }
 }
@@ -60,9 +65,29 @@ export function downloadSnapshotFile(snapshot) {
   const a=document.createElement("a");a.href=url;a.download="kimflora-backup-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";
   a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
+function isRecord(value) {
+  return value !== null && typeof value === "object"
+    && [Object.prototype, null].includes(Object.getPrototypeOf(value));
+}
+function isJsonValue(value, ancestors = new Set()) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if ((!Array.isArray(value) && !isRecord(value)) || ancestors.has(value)) return false;
+  ancestors.add(value);
+  const valid = Object.values(value).every(entry => isJsonValue(entry, ancestors));
+  ancestors.delete(value);
+  return valid;
+}
 function validateSnapshot(s) {
-  if(!s || s.format!==1 || !s.local || !s.indexed || typeof s.local!=="object" || typeof s.indexed!=="object" || Array.isArray(s.local) || Array.isArray(s.indexed)) throw new Error("Định dạng sao lưu không hợp lệ.");
-  for(const k of [...Object.keys(s.local),...Object.keys(s.indexed)]) if(!matches(k)) throw new Error("Khóa dữ liệu không được phép: "+k);
+  if (!isRecord(s) || s.format !== 1 || !isRecord(s.local) || !isRecord(s.indexed)) {
+    throw new Error("Định dạng sao lưu không hợp lệ.");
+  }
+  for (const [key, value] of Object.entries(s.local)) {
+    if (!matches(key) || typeof value !== "string") throw new Error("Dữ liệu localStorage không hợp lệ: " + key);
+  }
+  for (const [key, value] of Object.entries(s.indexed)) {
+    if (!matches(key) || !isJsonValue(value)) throw new Error("Dữ liệu IndexedDB không hợp lệ: " + key);
+  }
 }
 export async function uploadLocalSnapshot(client) {
   const {data:check,error:checkError}=await client.rpc("kf_is_admin");
@@ -90,12 +115,27 @@ export async function downloadServerSnapshot(client) {
 export async function restoreSnapshotAfterBackup(snapshot,{confirmed=false}={}){
   validateSnapshot(snapshot);
   if(!confirmed) throw new Error("Phải xác nhận đã tải bản sao lưu và chấp thuận thay thế dữ liệu cục bộ.");
-  // Intentional non-destructive merge: keys absent on server remain on this device.
-  // Avoid partial IDB writes before localStorage capacity check by writing IDB first.
-  await dbWrite(Object.entries(snapshot.indexed));
-  for(const [key,value] of Object.entries(snapshot.local)){
-    if(typeof value!=="string") throw new Error("Dữ liệu localStorage không hợp lệ: "+key);
-    localStorage.setItem(key,value);
+  const changes = [];
+  try {
+    for (const [key, value] of Object.entries(snapshot.local)) {
+      const previous = localStorage.getItem(key);
+      if (value === previous) continue;
+      localStorage.setItem(key, value);
+      changes.push({key, value, previous});
+    }
+    await dbWrite(Object.entries(snapshot.indexed));
+  } catch (error) {
+    try {
+      // Free replaced entries first, and leave edits made by another tab alone.
+      const unchanged = changes.filter(({key, value}) => localStorage.getItem(key) === value);
+      for (const {key} of unchanged) localStorage.removeItem(key);
+      for (const {key, previous} of unchanged) {
+        if (previous !== null) localStorage.setItem(key, previous);
+      }
+    } catch (rollbackError) {
+      throw new AggregateError([error, rollbackError], "Không thể hoàn tác đầy đủ. Hãy dùng bản sao lưu.");
+    }
+    throw error;
   }
-  return true; // Caller should reload site to rebuild in-memory state.
+  return true;
 }

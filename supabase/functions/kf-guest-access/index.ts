@@ -46,21 +46,35 @@ async function validGuest(session:string,device:string){
 async function login(name:string,password:string,device:string,req:Request){
  if(!name.trim()||name.length>120||!validDevice(device))return out(400,{error:"Nhập tên học viên và bật bộ nhớ trình duyệt để đăng nhập."});
  if(password.length<12||password.length>256)return out(401,{error:"Mật khẩu không hợp lệ."});
- // Use edge-provided IP if trustworthy; fall back to common client bucket rather than trust arbitrary forwarded headers.
- const clientTag=req.headers.get("cf-connecting-ip")||"unidentified";
- const limit=await rpc("attempt",{client_digest:await hmac("attempt:"+clientTag)});
- if(limit.limited)return out(429,{error:"Thử quá nhiều lần. Vui lòng thử lại sau."});
- let match=await rpc("credential",{lookup_digest:await guestLookup(name,password)});
- // Previously issued passwords were random and indexed without a name.
- if(!match.id&&/^[a-f0-9]{48}$/.test(password)){
-  match=await rpc("credential",{lookup_digest:await hmac("password:"+password)});
+ // Include the normalized account so unrelated users sharing a network have separate budgets.
+ const edgeIp=req.headers.get("cf-connecting-ip")?.trim();
+ const bucket=await hmac("failed-login:"+JSON.stringify([normalizeName(name),edgeIp||null]));
+ const reservation=await service.rpc("kf_guest_reserve_login",{bucket});
+ if(reservation.error)throw new Error("Login limiter unavailable");
+ if(reservation.data===null)return out(429,{error:"Thử quá nhiều lần. Vui lòng thử lại sau."});
+ const attemptId=reservation.data;
+ let failed=false;
+ try{
+  let match=await rpc("credential",{lookup_digest:await guestLookup(name,password)});
+  // Legacy random passwords were indexed independently of the name.
+  if(!match.id&&/^[a-f0-9]{48}$/.test(password)){
+   match=await rpc("credential",{lookup_digest:await hmac("password:"+password)});
+  }
+  const calculated=await hashPassword(password,match.password_salt||"00000000000000000000000000000000");
+  if(!match.id||match.revoked||!equal(calculated,match.password_hash||"")||normalizeName(name)!==normalizeName(match.label)){
+   failed=true;
+   return out(401,{error:"Tên hoặc mật khẩu không đúng, đã hết hạn hoặc đã bị thu hồi."});
+  }
+  const session=random(32);
+  const result=await rpc("create-session",{token_digest:await digest(session),guest_id:match.id,device_digest:await digest(device)});
+  if(!result.ok)return out(403,{error:"Mã này đã gắn với một trình duyệt khác hoặc đã hết hiệu lực. Hãy liên hệ Kim Flora."});
+  return out(200,{session});
+ }finally{
+  if(!failed){
+   const {error}=await service.rpc("kf_guest_release_login",{bucket,attempt_id:attemptId});
+   if(error)console.error("kf-guest-access: unable to release login reservation");
+  }
  }
- const calculated=await hashPassword(password,match.password_salt||"00000000000000000000000000000000");
- if(!match.id||match.revoked||!equal(calculated,match.password_hash||"")||normalizeName(name)!==normalizeName(match.label))return out(401,{error:"Tên hoặc mật khẩu không đúng, đã hết hạn hoặc đã bị thu hồi."});
- const session=random(32);
- const result=await rpc("create-session",{token_digest:await digest(session),guest_id:match.id,device_digest:await digest(device)});
- if(!result.ok)return out(403,{error:"Mã này đã gắn với một trình duyệt khác hoặc đã hết hiệu lực. Hãy liên hệ Kim Flora."});
- return out(200,{session});
 }
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{headers:cors});
