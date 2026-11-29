@@ -200,6 +200,15 @@ function mergeSavedPaletteLibrary() {
     const observer = new MutationObserver(updateCount);
     observer.observe(savedList, {childList: true});
     if (customList) observer.observe(customList, {childList: true});
+    // A newly saved custom palette can be excluded by the active filters.
+    if (typeof setAgeCustomPalettes === "function") {
+      const saveCustom = setAgeCustomPalettes;
+      setAgeCustomPalettes = function (...args) {
+        const result = saveCustom.apply(this, args);
+        updateCount();
+        return result;
+      };
+    }
     updateCount();
 
     const openLibrary = tab.closest(".layout")?.querySelector('button[onclick="openSavedPaletteArea()"]');
