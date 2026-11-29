@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kim Flora · Quản trị</title>
-<link rel="stylesheet" href="./portal.css"></head>
+<link rel="stylesheet" href="./portal.css"><style>#contentPanel.kf-admin-menu .lesson-actions{display:none}</style></head>
 <body><main class="wrap"><header class="site-header"><h1>Kim Flora</h1><nav><a class="portal-link" href="./view.html">Cổng học viên</a></nav></header>
 <section class="card" id="loginPanel" aria-labelledby="loginTitle"><h2 id="loginTitle">Đăng nhập quản trị</h2>
 <p id="loginInfo">Đăng nhập bằng tài khoản quản trị Kim Flora.</p>
@@ -286,6 +286,32 @@ function showLessons(){
 }
 $("openAccountSettings").onclick=showAccountSettings;
 $("returnToLessons").onclick=showLessons;
+// Gộp các nút quản trị (sao lưu, tải HTML, cài đặt tài khoản, đăng xuất…) vào menu "Cài đặt"
+// bên trong tài liệu. Chỉ quản trị viên nhận được các mục này; khi tài liệu chưa dựng được menu
+// thì các nút vẫn nằm ở đầu trang để không bị mất lối đăng xuất.
+const KF_MENU_ACTIONS=["kfDownloadHtml","kfQuickBackup","openAccountSettings","logout"];
+let kfMenuFrame=null;
+function sendAdminMenu(){
+ const win=currentFrame?.contentWindow;
+ if(!win)return;
+ const actions=adminSession?KF_MENU_ACTIONS.map(id=>$(id)).filter(b=>b&&!b.classList.contains("hidden")).map(b=>({id:b.id,label:b.textContent.trim()})):[];
+ win.postMessage({type:"kf-admin-actions",status:adminSession?$("kfSyncStatus").textContent.trim():"",actions},"*");
+}
+function updateAdminMenu(){
+ $("contentPanel").classList.toggle("kf-admin-menu",!!adminSession&&!!currentFrame&&kfMenuFrame===currentFrame);
+ sendAdminMenu();
+}
+window.addEventListener("message",e=>{
+ if(!currentFrame||e.source!==currentFrame.contentWindow)return;
+ const type=e.data?.type;
+ if(type==="kf-admin-menu-ready"){kfMenuFrame=currentFrame;updateAdminMenu();}
+ else if(type==="kf-admin-action"){
+  if(!adminSession||!KF_MENU_ACTIONS.includes(e.data.id))return;
+  const button=$(e.data.id);
+  if(button&&!button.classList.contains("hidden"))button.click();
+ }
+});
+new MutationObserver(updateAdminMenu).observe(document.querySelector("#contentPanel .lesson-actions"),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["class"]});
 window.addEventListener("message",e=>{
  if(e.data?.type!=="kf-open-account-settings")return;
  if(e.source!==currentFrame?.contentWindow || !adminSession)return;
@@ -615,6 +641,7 @@ new MutationObserver(()=>{if(editor&&(!editor.isConnected||!editor.isContentEdit
 .kf-dropdown-panel{position:absolute;top:calc(100% + 4px);right:0;z-index:100;max-width:min(280px,85vw);min-width:170px;width:max-content;padding:5px;border:1px solid #e7e3eb;border-radius:10px;background:#fff;box-shadow:0 9px 24px #22133924}
 .kf-dropdown-panel button{display:block;width:100%;padding:8px 10px;border:0;border-radius:7px;background:#fff;color:#211a2c;text-align:left;font:inherit;font-size:13px;cursor:pointer}
 .kf-dropdown-panel button:hover,.kf-dropdown-panel button:focus-visible{background:#f2edf9;color:#6d45b8}
+.kf-dropdown-panel button:disabled{cursor:default;color:#6b7280;font-size:12px;background:#fff}
 @media(max-width:760px){
   .header:has(>.kf-dropdown-nav){flex-wrap:wrap}
   .kf-dropdown-nav{width:100%;justify-content:space-between;gap:2px}
@@ -653,6 +680,13 @@ new MutationObserver(()=>{if(editor&&(!editor.isConnected||!editor.isContentEdit
       return menu;
     });
     const rendered = new WeakMap();
+    let adminMenu = {status:'', actions:[]};
+    const adminActions = new Map();
+    const statusAction = {click() {}};
+    function adminAction(id) {
+      if (!adminActions.has(id)) adminActions.set(id, {click() { parent.postMessage({type:'kf-admin-action', id}, '*'); }});
+      return adminActions.get(id);
+    }
     function render() {
       const buttons = [...original.querySelectorAll(':scope > button, :scope > a[href]')];
       const known = groups.flatMap(([, , selectors]) => selectors);
@@ -664,6 +698,10 @@ new MutationObserver(()=>{if(editor&&(!editor.isConnected||!editor.isContentEdit
         const entries = [...ids.map(tabFor).filter(Boolean), ...actions].map(action => ({
           action, label:action.textContent.trim(), title:action.title, disabled:action.disabled
         }));
+        if (group === groups.length - 1) {
+          if (adminMenu.status) entries.push({action:statusAction, label:adminMenu.status, title:'Trạng thái đồng bộ', disabled:true});
+          entries.push(...adminMenu.actions.map(({id,label}) => ({action:adminAction(id), label, title:'', disabled:false})));
+        }
         const previous = rendered.get(panel);
         if (previous?.length === entries.length && entries.every((entry,index) => {
           const old = previous[index];
@@ -699,6 +737,16 @@ new MutationObserver(()=>{if(editor&&(!editor.isConnected||!editor.isContentEdit
     new MutationObserver(render).observe(original, {
       subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['hidden','style','disabled','class','title']
     });
+    window.addEventListener('message', event => {
+      if (event.source !== parent || event.data?.type !== 'kf-admin-actions') return;
+      const data = event.data;
+      adminMenu = {
+        status: typeof data.status === 'string' ? data.status : '',
+        actions: Array.isArray(data.actions) ? data.actions.filter(a => a && typeof a.id === 'string' && typeof a.label === 'string') : []
+      };
+      render();
+    });
+    parent.postMessage({type:'kf-admin-menu-ready'}, '*');
     nav.addEventListener('toggle', event => {
       if (event.target.open) menus.forEach(menu => {
         if (menu !== event.target) menu.open = false;
@@ -766,6 +814,7 @@ function showContent(value,{readOnly=true,snapshot=null}={}){
  const frame=secureHTML(value||"<p>Chưa có nội dung được xuất bản trên máy chủ.</p>",{readOnly,snapshot});
  $("viewer").replaceChildren(frame);
  currentFrame=frame;
+ updateAdminMenu();
  const download=$("kfDownloadHtml");
  download.classList.toggle("hidden",!adminSession||!value.includes("const kfWheelSectors = 36"));
  download.onclick=()=>{
