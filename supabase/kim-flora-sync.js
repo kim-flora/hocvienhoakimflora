@@ -11,7 +11,7 @@ const DB_NAME = "kimflora_durable_v1";
 const STORE = "records";
 const IGNORE = new Set(["kimflora_auth","kimflora_owner_pin_v2","kimflora_role_v2"]);
 const PREFIX = "snapshot/";
-const matches = key => /^(kimflora_|kf_)/i.test(key) && !IGNORE.has(key) && !/(?:^|[_-])(?:auth|password|secret|token|session|pin)(?:$|[_-])/i.test(key);
+const matches = key => /^(kimflora_|kf_)/i.test(key) && !IGNORE.has(key) && !/(?:^|[_:-])(?:auth|password|secret|token|session|pin)(?:$|[_:-])/i.test(key);
 
 function openLocalDB() {
   return new Promise((resolve,reject)=>{
