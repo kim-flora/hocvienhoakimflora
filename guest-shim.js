@@ -116,7 +116,7 @@
       watch.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["contenteditable","designmode"]});
     },{once:true});
   }
-  const syncKey=k=>/^(kimflora_|kf_)/i.test(String(k))&&!/auth|password|secret|token|session|pin/i.test(String(k));
+  const syncKey=k=>/^(kimflora_|kf_)/i.test(String(k))&&!/(?:^|[_-])(?:auth|password|secret|token|session|pin)(?:$|[_-])/i.test(String(k));
   const signal=(area,key,value,removed=false)=>{
     if(!editable||!syncKey(key))return;
     window.parent.postMessage({type:"kf-sync-change",area,key:String(key),value,removed},"*");
@@ -165,8 +165,9 @@
     }
   },true);
   window.addEventListener("message",e=>{
+    if(e.source!==window.parent)return;
     if(e.data?.type==="kf-export"&&editable){
-      const exported={format:1,capturedAt:new Date().toISOString(),local:Object.fromEntries([...local].filter(([k])=>/^(kimflora_|kf_)/i.test(k)&&!/auth|password|secret|token|session|pin/i.test(k))),indexed:Object.fromEntries([...indexed].filter(([k])=>/^(kimflora_|kf_)/i.test(k)&&!/auth|password|secret|token|session|pin/i.test(k)))};
+      const exported={format:1,capturedAt:new Date().toISOString(),local:Object.fromEntries([...local].filter(([k])=>/^(kimflora_|kf_)/i.test(k)&&!/(?:^|[_-])(?:auth|password|secret|token|session|pin)(?:$|[_-])/i.test(k))),indexed:Object.fromEntries([...indexed].filter(([k])=>/^(kimflora_|kf_)/i.test(k)&&!/(?:^|[_-])(?:auth|password|secret|token|session|pin)(?:$|[_-])/i.test(k)))};
       window.parent.postMessage({type:"kf-snapshot",snapshot:exported},"*");return;
     }
     if(e.data?.type!=="kimflora-search")return;
