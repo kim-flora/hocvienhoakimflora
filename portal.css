@@ -64,7 +64,7 @@ body { margin: 0; }
 .portal-flower i:nth-child(2) { background: #f8b195; transform: rotate(72deg); }
 .portal-flower i:nth-child(3) { background: #8fbc8f; transform: rotate(144deg); }
 .portal-flower i:nth-child(4) { background: #e63946; transform: rotate(216deg); }
-.portal-flower i:nth-child(5) { background: #fffff0; transform: rotate(288deg); }
+.portal-flower i:nth-child(5) { background: #581845; transform: rotate(288deg); }
 .portal-flower::after {
   content: "";
   position: absolute;
