@@ -2294,11 +2294,6 @@
             <div id="tab-age-palette">
                 <details class="saved-palettes-box" id="savedPalettesArea">
                     <summary>Bảng màu tui đã lưu</summary>
-                    <div class="saved-palettes-head">
-                        <div>
-                        </div>
-                        <button class="palette-action-btn neutral" type="button" onclick="restorePresetPalettes()">Khôi phục 72 bộ gốc</button>
-                    </div>
                     <div class="saved-palettes-list" id="savedPalettesContainer"></div>
                 </details>
 
@@ -10805,7 +10800,7 @@ Sản phẩm chìm → tăng tách biệt với nền.</p>
         function deletePresetPalette(id) {
             const formula = getEffectiveAgeFormula(id);
             if (!formula) return;
-            if (!confirm(`Xóa bộ phối ${id} – ${formula.style} khỏi danh sách?\n\nDữ liệu gốc vẫn có thể khôi phục bằng nút “Khôi phục 72 bộ gốc”.`)) return;
+            if (!confirm(`Xóa bộ phối ${id} – ${formula.style} khỏi danh sách?`)) return;
             const deleted = new Set(getDeletedPresetIds());
             deleted.add(id);
             kfWriteLocal(KF_PRESET_DELETED_KEY, Array.from(deleted));
@@ -11378,7 +11373,7 @@ Sản phẩm chìm → tăng tách biệt với nền.</p>
             });
 
             if (!filtered.length) {
-                box.innerHTML = '<div class="saved-empty">Không có bộ phối phù hợp bộ lọc hiện tại. Nếu chị đã xóa một bộ, có thể dùng “Khôi phục 72 bộ gốc”.</div>';
+                box.innerHTML = '<div class="saved-empty">Không có bộ phối phù hợp bộ lọc hiện tại.</div>';
                 return;
             }
 
