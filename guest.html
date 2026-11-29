@@ -7,7 +7,7 @@
 <form id="adminLogin" class="hidden"><label for="adminEmail">Email quản trị</label><input type="email" id="adminEmail" required autocomplete="username"><label for="adminPassword">Mật khẩu quản trị</label><input type="password" id="adminPassword" required autocomplete="current-password"><div><button type="submit">Đăng nhập quản trị</button><button type="button" class="secondary" id="forgotAdminPassword">Quên mật khẩu?</button></div></form><form id="resetAdminPassword" class="hidden"><h3>Đặt lại mật khẩu quản trị</h3><p>Hãy nhập mật khẩu mới sau khi mở liên kết trong email khôi phục.</p><label for="recoveryPassword">Mật khẩu mới</label><input id="recoveryPassword" type="password" autocomplete="new-password" minlength="12" required><label for="recoveryConfirm">Nhập lại mật khẩu mới</label><input id="recoveryConfirm" type="password" autocomplete="new-password" minlength="12" required><div><button type="submit">Lưu mật khẩu mới</button></div></form></section>
 <p id="message" role="status"></p>
 <noscript><p class="portal-notice">Vui lòng bật JavaScript để đăng nhập.</p></noscript>
-<section id="contentPanel" class="hidden" aria-labelledby="pageBrand"><header class="lesson-header"><h2 id="pageBrand" title="Kim Flora Studio">Kim Flora Studio</h2><div class="lesson-actions"><span id="kfSyncStatus" role="status" aria-live="polite"></span><button id="kfQuickBackup" type="button" class="secondary hidden">Sao lưu website</button><button id="openAccountSettings" class="secondary hidden" type="button">Cài đặt tài khoản</button><button id="logout" type="button" class="secondary">Đăng xuất</button></div></header><article id="viewer"></article></section>
+<section id="contentPanel" class="hidden" aria-labelledby="pageBrand"><header class="lesson-header"><h2 id="pageBrand" title="Kim Flora Studio">Kim Flora Studio</h2><div class="lesson-actions"><span id="kfSyncStatus" role="status" aria-live="polite"></span><button id="kfDownloadHtml" type="button" class="secondary hidden">Tải HTML 360 ô</button><button id="kfQuickBackup" type="button" class="secondary hidden">Sao lưu website</button><button id="openAccountSettings" class="secondary hidden" type="button">Cài đặt tài khoản</button><button id="logout" type="button" class="secondary">Đăng xuất</button></div></header><article id="viewer"></article></section>
 <section id="adminPanel" class="card hidden"><header><h2>Cài đặt tài khoản</h2><button id="returnToLessons" type="button" class="secondary">← Quay lại tài liệu</button></header><hr><h3>Quản lý mật khẩu truy cập Guest</h3>
 <p>Cấp tên đăng nhập và mật khẩu riêng cho từng học viên để xem tài liệu. Mã gắn với trình duyệt dùng lần đầu, tự hết hạn và được xóa sau 30 ngày kể từ ngày cấp. Bạn có thể thu hồi sớm.</p>
 <form id="createGuestForm" class="guest-create-form">
@@ -766,6 +766,17 @@ function showContent(value,{readOnly=true,snapshot=null}={}){
  const frame=secureHTML(value||"<p>Chưa có nội dung được xuất bản trên máy chủ.</p>",{readOnly,snapshot});
  $("viewer").replaceChildren(frame);
  currentFrame=frame;
+ const download=$("kfDownloadHtml");
+ download.classList.toggle("hidden",!adminSession||!value.includes("const kfWheelSectors = 36"));
+ download.onclick=()=>{
+  if(!adminSession||currentFrame!==frame)return;
+  const href=URL.createObjectURL(new Blob([value],{type:"text/html;charset=utf-8"}));
+  const link=document.createElement("a");
+  link.href=href;
+  link.download="Kim-Flora-Studio-360-o-mau.private.html";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(href),15000);
+ };
  $("loginPanel").classList.add("hidden");
  $("contentPanel").classList.remove("hidden");
 }
