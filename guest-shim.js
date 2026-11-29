@@ -378,13 +378,13 @@
       }
     },{once:true});
   }
+  // Pasted images keep their own aspect ratio; a fixed portrait box left large
+  // blank bands around landscape images.
   function formatPastedImage(img){
     if(!img||img.nodeName!=="IMG")return;
-    img.setAttribute("width","189");
-    img.setAttribute("height","265");
-    img.style.width="5cm";img.style.height="7cm";
-    img.style.objectFit="contain";
-    img.style.maxWidth="100%";
+    img.removeAttribute("width");
+    img.removeAttribute("height");
+    img.style.cssText="display:block;width:auto;height:auto;max-width:min(100%,560px);margin:10px 0 12px;border-radius:8px";
     img.dataset.kfPasted="1";
   }
   function pasteImage(e){
@@ -411,6 +411,12 @@
     };
     reader.readAsDataURL(file);
   }
+  // Images pasted before this change still carry the 5cm x 7cm box inline.
+  document.addEventListener("DOMContentLoaded",()=>{
+    const fit=document.createElement("style");
+    fit.textContent='img[data-kf-pasted]{display:block;width:auto!important;height:auto!important;max-width:min(100%,560px)!important;object-fit:initial!important;margin:10px 0 12px;border-radius:8px}';
+    document.head.appendChild(fit);
+  },{once:true});
   document.addEventListener("paste",pasteImage,true);
   // For pasted rich HTML (e.g. an image within a copied article), only affect newly added images.
   document.addEventListener("paste",e=>{
