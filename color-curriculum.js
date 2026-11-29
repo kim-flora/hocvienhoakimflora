@@ -126,3 +126,45 @@ export const colorCurriculumScript = `<style>
 #colorKnowledgeList .kf-color-group-form input { width: 100%; padding: .4rem; font: inherit; }
 #colorKnowledgeList > .knowledge-content[contenteditable="true"] { outline: 2px solid #4f46e5; }
 </style><script>(${formatColorCurriculum.toString()})();</script>`;
+
+function installPaletteToneFilter() {
+  const groups = ["Cam", "Đỏ", "Đen", "Hồng", "Nâu", "Tím", "Trắng", "Xanh dương", "Xanh lá", "Vàng"];
+  const blueNames = ["xanh dương", "xanh lam", "xanh baby", "xanh da trời", "xanh trời", "xanh biển", "xanh navy"];
+  const greenNames = ["xanh lá", "xanh lục", "xanh bơ", "xanh xô thơm", "xanh rêu", "xanh olive", "xanh ô liu"];
+
+  function normalize(value) {
+    return String(value ?? "").normalize("NFC").trim().toLocaleLowerCase("vi")
+      .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  }
+  function startsWithName(name, word) {
+    return name === word || name.startsWith(word + " ");
+  }
+  window.kfMatchesPaletteTone = (value, group) => {
+    const name = normalize(value);
+    const selected = normalize(group);
+    if (!selected) return true;
+    if (selected === "xanh dương") return blueNames.some(word => startsWithName(name, word));
+    if (selected === "xanh lá") return greenNames.some(word => startsWithName(name, word));
+    return startsWithName(name, selected);
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const select = document.getElementById("filterToneGroup");
+    if (!select) return;
+    const previous = select.value;
+    select.replaceChildren(new Option("Tất cả nhóm tông", ""), ...groups.map(group => new Option(group, group)));
+    select.value = groups.includes(previous) ? previous : "";
+  }, {once: true});
+}
+
+export function applyPaletteToneFilter(html) {
+  const preset = /if\s*\(\s*fTone\s*&&\s*item\.tone\s*!==\s*fTone\s*\)\s*return false;/;
+  if (!preset.test(html)) return html;
+  const custom = /getAgeCustomPalettes\(\)\.filter\(item => kfAgeTargetMatches\(item,/;
+  return html.replace(preset, "if (fTone && !window.kfMatchesPaletteTone(item.tone, fTone)) return false;")
+    .replace(custom, "getAgeCustomPalettes().filter(item => (!document.getElementById('filterToneGroup').value || item.colors.some(color => window.kfMatchesPaletteTone(color.name, document.getElementById('filterToneGroup').value))) && kfAgeTargetMatches(item,")
+    .replace(/if\s*\(\s*fTone\s*\|\|\s*fSale\s*\)\s*return false;/,
+      "if (fSale || (fTone && !item.colors.some(color => window.kfMatchesPaletteTone(color.name, fTone)))) return false;");
+}
+
+export const paletteToneFilterScript = '<script>(' + installPaletteToneFilter.toString() + ')();</script>';
