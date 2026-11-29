@@ -243,3 +243,49 @@ button:disabled { cursor: wait; opacity: .7; }
 
 .guest-create-form button { display: block; margin-top: .75rem; }
 #legacyPublishing > button { margin: .5rem .375rem .5rem 0; }
+
+.admin-settings-menu { position: relative; margin-inline-start: auto; }
+.admin-settings-menu summary {
+  list-style: none;
+  cursor: pointer;
+  padding: .65rem .85rem;
+  border-radius: .55rem;
+  background: #f5e1da;
+  color: #743d35;
+  font-size: .875rem;
+  font-weight: 700;
+}
+.admin-settings-menu summary::-webkit-details-marker { display: none; }
+.admin-settings-menu summary::after { content: " ⌄"; }
+.admin-settings-menu summary:focus-visible {
+  outline: 2px solid #92534f;
+  outline-offset: 3px;
+}
+.admin-settings-panel {
+  position: absolute;
+  z-index: 10;
+  inset-inline-end: 0;
+  top: calc(100% + .25rem);
+  min-width: 12rem;
+  max-width: calc(100vw - 2rem);
+  padding: .4rem;
+  border: 1px solid #ead8d3;
+  border-radius: .65rem;
+  background: #fff;
+  box-shadow: 0 8px 22px #4a233c24;
+}
+.admin-settings-panel button {
+  display: block;
+  width: 100%;
+  background: transparent;
+  color: #402e35;
+  text-align: start;
+}
+.admin-settings-panel button:hover,
+.admin-settings-panel button:focus-visible { background: #fff0ea; }
+.admin-settings-panel #kfSyncStatus {
+  display: block;
+  padding: .45rem .7rem;
+  border-bottom: 1px solid #ead8d3;
+}
+.admin-settings-panel #kfSyncStatus:empty { display: none; }
