@@ -84,7 +84,7 @@
       for(const name of editorialClasses)document.querySelectorAll("."+name).forEach(el=>{el.hidden=true;el.style.setProperty("display","none","important");});
       document.querySelectorAll('button,input[type="submit"],[role="button"]').forEach(el=>{
         if(el.closest(".header-actions")||el.classList.contains("knowledge-back"))return;
-        const label=(el.textContent||el.value||el.getAttribute("aria-label")||"").replace(/\\s+/g," ").trim();
+        const label=(el.textContent||el.value||el.getAttribute("aria-label")||"").replace(/\s+/g," ").trim();
         if(guardedButtons.test(label)){
           el.hidden=true;el.style.setProperty("display","none","important");
         }
@@ -96,7 +96,7 @@
     document.addEventListener("click",e=>{
       const btn=e.target.closest('button,[role="button"],input[type="submit"]');
       if(!btn||btn.closest(".header-actions"))return;
-      const label=(btn.textContent||btn.value||"").replace(/\\s+/g," ").trim();
+      const label=(btn.textContent||btn.value||"").replace(/\s+/g," ").trim();
       if(guardedButtons.test(label)||editorialClasses.some(c=>btn.classList.contains(c))){
         e.preventDefault();e.stopImmediatePropagation();
       }
