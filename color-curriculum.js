@@ -168,3 +168,47 @@ export function applyPaletteToneFilter(html) {
 }
 
 export const paletteToneFilterScript = '<script>(' + installPaletteToneFilter.toString() + ')();</script>';
+
+function mergeSavedPaletteLibrary() {
+  function mount() {
+    const tab = document.getElementById("tab-age-palette");
+    const savedArea = document.getElementById("savedPalettesArea");
+    const savedList = document.getElementById("savedPalettesContainer");
+    const customList = document.getElementById("ageCustomPalettesContainer");
+    const summary = [...(tab?.querySelectorAll("details > summary") ?? [])]
+      .find(node => /^Bộ phối mới theo tone\s*·\s*\d+\s+bộ$/u.test(node.textContent.trim()));
+    const library = summary?.parentElement;
+    if (!savedArea || !savedList || !library || savedArea === library) return;
+
+    const originalCount = Number(summary.textContent.match(/·\s*(\d+)/u)[1]);
+    const count = document.createElement("span");
+    count.setAttribute("aria-live", "polite");
+    summary.replaceChildren("Bộ phối mới theo tone · ", count);
+
+    // Move the live lists so existing edit, load and delete actions keep working.
+    summary.after(savedList);
+    if (customList) savedList.after(customList);
+    savedArea.remove();
+    library.id = "savedPalettesArea";
+
+    function updateCount() {
+      const savedCount = typeof getSavedPalettes === "function" ? getSavedPalettes().length : savedList.children.length;
+      const customCount = typeof getAgeCustomPalettes === "function" ? getAgeCustomPalettes().length : (customList?.children.length ?? 0);
+      const next = (originalCount + savedCount + customCount) + " bộ";
+      if (count.textContent !== next) count.textContent = next;
+    }
+    const observer = new MutationObserver(updateCount);
+    observer.observe(savedList, {childList: true});
+    if (customList) observer.observe(customList, {childList: true});
+    updateCount();
+
+    const openLibrary = tab.closest(".layout")?.querySelector('button[onclick="openSavedPaletteArea()"]');
+    if (openLibrary) openLibrary.textContent = "Xem bộ phối mới";
+    // Some published versions only scroll the old panel without opening it.
+    openLibrary?.addEventListener("click", () => { library.open = true; });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(mount, 0), {once: true});
+}
+
+export const savedPaletteLibraryScript = '<script>(' + mergeSavedPaletteLibrary.toString() + ')();</script>';
