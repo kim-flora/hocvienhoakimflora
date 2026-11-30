@@ -667,12 +667,11 @@ $("memberSignup").onsubmit=async e=>{
  if(button.disabled)return;button.disabled=true;say("Đang tạo tài khoản…");
  try{
   const email=$("signupEmail").value.trim();
-  const {data,error}=await memberClient.auth.signUp({email,password,options:{emailRedirectTo:memberPageUrl+"?member=confirm"}});
-  if(error)throw error;
+  await api("member-signup",{email,password});
+  const {data,error}=await memberClient.auth.signInWithPassword({email,password});
   $("memberSignup").reset();
-  if(data.session){await enterMember(data.session);return;}
-  showLoginMode("member");$("memberEmail").value=email;
-  say("Đã tạo tài khoản. Hãy mở email xác nhận (kiểm tra cả mục Spam), sau đó đăng nhập.");
+  if(error){showLoginMode("member");$("memberEmail").value=email;say("Đã tạo tài khoản. Hãy đăng nhập.");return;}
+  await enterMember(data.session);
  }catch(err){say(memberError(err));}
  finally{button.disabled=false;}
 };

@@ -129,6 +129,25 @@ Deno.serve(async req=>{
    if(/^[a-f0-9]{64}$/.test(session)&&validDevice(device))await rpc("logout",{token_digest:await digest(session),device_digest:await digest(device)});
    return out(200,{ok:true});
   }
+  if(action==="member-signup"){
+   // Tạo tài khoản đã xác nhận sẵn: khách không phải chờ email xác nhận.
+   const email=String(b.email||"").trim().toLowerCase();
+   const password=typeof b.password==="string"?b.password:"";
+   if(email.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return out(400,{error:"Email không hợp lệ."});
+   if(password.length<8||password.length>128)return out(400,{error:"Mật khẩu cần từ 8 đến 128 ký tự."});
+   const edgeIp=req.headers.get("cf-connecting-ip")?.trim()||"unknown";
+   const reservation=await service.rpc("kf_guest_reserve_login",{bucket:await hmac("member-signup:"+edgeIp)});
+   if(reservation.error)throw new Error("Signup limiter unavailable");
+   if(reservation.data===null)return out(429,{error:"Đăng ký quá nhiều lần. Vui lòng thử lại sau."});
+   const {error}=await service.auth.admin.createUser({email,password,email_confirm:true});
+   if(error){
+    if(/already|exists|registered/i.test(error.message))return out(409,{error:"Email này đã có tài khoản. Hãy đăng nhập hoặc dùng Quên mật khẩu."});
+    if(/password/i.test(error.message))return out(400,{error:"Mật khẩu quá yếu. Hãy dùng ít nhất 8 ký tự, có chữ và số."});
+    console.error("member-signup",error.message);
+    return out(400,{error:"Chưa tạo được tài khoản. Vui lòng thử lại."});
+   }
+   return out(200,{ok:true});
+  }
   if(action==="member-read"||action==="member-status"){
    const access=await memberAccess(req,device,action==="member-read");
    if(access.code!==200)return out(access.code,{error:access.error});
