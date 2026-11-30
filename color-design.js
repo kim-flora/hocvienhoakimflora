@@ -113,15 +113,94 @@ function installColorDesign() {
     selectRole(color.id);
   }
 
-  function evenSplit() {
-    const n = flowerRoles.length;
-    let used = 0;
-    flowerRoles.forEach((color, i) => {
-      const next = Math.round(100 * (i + 1) / n);
-      color.percent = next - used;
-      used = next;
+  // Gợi ý vai trò, vị trí và tỷ lệ theo cách phân bổ quen dùng trong nghề hoa:
+  // màu nhạt và trung tính làm nền/giấy gói, màu đậm và sâu làm điểm nhấn,
+  // xanh lá làm lá, màu rõ sắc nhất ở độ sáng vừa làm chủ đạo,
+  // màu gần sắc chủ đạo làm thứ cấp, màu trung tính hoặc màu nằm giữa làm liên kết.
+  const WEIGHTS = { "Chủ đạo": 35, "Thứ cấp": 20, "Nền": 18, "Hỗ trợ": 10, "Liên kết": 8, "Chuyển tiếp": 8, "Cân bằng": 7, "Điểm nhấn": 7, "Điểm nhấn phụ": 4 };
+  const PLACE_ROLE = {
+    "Hoa chính": "Chủ đạo", "Hoa phụ": "Thứ cấp", "Hoa chèn": "Liên kết", "Hoa tạo đường nét": "Chuyển tiếp",
+    "Lá chính": "Hỗ trợ", "Lá phụ": "Hỗ trợ", "Lá trang trí": "Hỗ trợ", "Cành khô": "Hỗ trợ", "Quả": "Điểm nhấn phụ",
+    "Giấy gói ngoài": "Nền", "Giấy gói trong": "Chuyển tiếp", "Vải gói": "Nền", "Nơ": "Điểm nhấn", "Ruy băng": "Điểm nhấn phụ",
+    "Dây trang trí": "Điểm nhấn phụ", "Bình": "Nền", "Giỏ": "Nền", "Hộp": "Nền", "Chậu": "Nền", "Đế cắm": "Nền",
+  };
+  function describe(color) {
+    const [L, a, b] = lab(color.hex);
+    return { color, L, C: Math.hypot(a, b), h: hsl(color.hex).h, lab: [L, a, b] };
+  }
+  function suggest(silent, keepPlaces) {
+    const items = flowerRoles.map(describe);
+    const hadPlace = new Set(keepPlaces ? flowerRoles.filter(c => c.placements?.length).map(c => c.id) : []);
+    const left = new Set(items);
+    const take = (item, role, place) => {
+      if (!item) return null;
+      item.color.roles = [role];
+      if (!(keepPlaces && item.color.placements?.length)) item.color.placements = place ? [place] : [];
+      left.delete(item);
+      return item;
+    };
+    const pick = (filter, score) => [...left].filter(filter).sort((x, y) => score(y) - score(x))[0];
+    const isNeutral = it => it.C < 14;
+    const isGreen = it => !isNeutral(it) && it.h >= 70 && it.h <= 170 && it.L >= 25 && it.L <= 78;
+    const n = items.length;
+
+    // Nền / giấy gói ngoài: màu sáng nhất, ít sắc.
+    if (n >= 3) take(pick(it => it.L >= 78 && it.C <= 32, it => it.L - it.C), "Nền", "Giấy gói ngoài")
+      || (n >= 4 && take(pick(it => it.L >= 68, it => it.L - it.C / 2), "Nền", "Giấy gói ngoài"));
+    // Điểm nhấn: màu đậm, sâu nhất.
+    if (n >= 2) {
+      const deep = pick(it => it.L < 52, it => -it.L + it.C / 3);
+      if (deep) take(deep, "Điểm nhấn", isNeutral(deep) ? "Nơ" : "Hoa chèn");
+    }
+    // Lá: các màu xanh lá có độ sáng vừa.
+    let leaves = 0;
+    for (const it of [...left].filter(isGreen).sort((x, y) => y.C - x.C)) {
+      if (left.size <= 1 && leaves) break;
+      take(it, "Hỗ trợ", leaves++ ? "Lá phụ" : "Lá chính");
+    }
+    // Chủ đạo: màu rõ sắc nhất ở độ sáng vừa.
+    const dominant = take(pick(it => !isNeutral(it), it => it.C * (1 - Math.abs(it.L - 65) / 80)) || pick(() => true, it => -Math.abs(it.L - 60)), "Chủ đạo", "Hoa chính");
+    // Thứ cấp: màu có sắc gần chủ đạo nhất.
+    const secondary = dominant && take(pick(it => !isNeutral(it), it => -hueGap(it.h, dominant.h) + it.C / 4), "Thứ cấp", "Hoa phụ");
+    // Liên kết: ưu tiên trung tính, nếu không có thì màu nằm giữa chủ đạo và thứ cấp.
+    if (dominant && left.size) {
+      const mid = secondary ? dominant.lab.map((v, i) => (v + secondary.lab[i]) / 2) : dominant.lab;
+      const near = it => -Math.hypot(...it.lab.map((v, i) => v - mid[i]));
+      const link = pick(isNeutral, near) || pick(() => true, near);
+      if (link) take(link, "Liên kết", link.L >= 75 ? "Giấy gói trong" : "Hoa chèn");
+    }
+    // Phần còn lại.
+    for (const it of [...left]) {
+      if (it.L >= 72 && it.C < 35) take(it, "Chuyển tiếp", "Giấy gói trong");
+      else if (it.L < 45) take(it, "Điểm nhấn phụ", "Ruy băng");
+      else take(it, "Cân bằng", "Hoa chèn");
+    }
+    // Bộ đã có sẵn vị trí (bộ gốc P..): vai trò theo vị trí.
+    flowerRoles.forEach(c => {
+      if (!hadPlace.has(c.id)) return;
+      const role = PLACE_ROLE[c.placements?.[0]];
+      if (role) c.roles = [role];
     });
-    renderRolesList();
+    // Tỷ lệ: chia theo trọng số vai trò, làm tròn để tổng đúng 100%.
+    const weights = flowerRoles.map(c => WEIGHTS[c.roles[0]] || 8);
+    const sum = weights.reduce((a, b) => a + b, 0);
+    const raw = weights.map(w => 100 * w / sum);
+    const floor = raw.map(Math.floor);
+    let rest = 100 - floor.reduce((a, b) => a + b, 0);
+    raw.map((v, i) => [v - floor[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (rest > 0) { floor[i]++; rest--; } });
+    flowerRoles.forEach((c, i) => { c.percent = floor[i]; });
+    if (!silent) {
+      renderRolesList();
+      activeRoleNotice.textContent = "Đã gợi ý vai trò và tỷ lệ";
+    }
+  }
+  let lastSignature = "";
+  function autoSuggest() {
+    const signature = flowerRoles.map(c => c.id).join("|");
+    if (signature === lastSignature) return;
+    lastSignature = signature;
+    const empty = flowerRoles.every(c => !c.roles?.length && (c.percent == null || c.percent === ""));
+    if (empty && flowerRoles.length > 1) suggest(true, true);
   }
 
   function fromWheel() {
@@ -198,6 +277,7 @@ function installColorDesign() {
     if (!box) return;
     const brand = document.getElementById("kfBrand");
     if (brand && flowerRoles.length) for (let i = 0; i < 5; i++) brand.style.setProperty("--petal-" + (i + 1), validHex(flowerRoles[i % flowerRoles.length].hex));
+    autoSuggest();
     const preset = isPreset();
     box.classList.add("kfd");
     box.replaceChildren();
@@ -207,7 +287,7 @@ function installColorDesign() {
     add.disabled = preset;
     tools.append(add,
       button("Từ vòng màu", "kfd-btn", fromWheel, "Lấy các màu đang phối trên vòng màu"),
-      button("Chia đều %", "kfd-btn", evenSplit),
+      button("Gợi ý phân bổ", "kfd-btn", () => suggest(false), "Gợi ý vai trò, vị trí và tỷ lệ theo màu"),
       button("↺", "kfd-btn icon", newPalette, "Bắt đầu bộ màu mới"));
     const strip = el("div", "kfd-strip");
     strip.id = "kfdStrip";
@@ -514,7 +594,9 @@ export const colorDesignScript = `<style>
 .age-custom-card.kfd-flash{animation:kfdFlash 2.4s ease}
 @keyframes kfdFlash{0%,60%{box-shadow:0 0 0 3px #0f766e}100%{box-shadow:none}}
 @container (max-width:520px){
- #rolesGroup .kfd-row{grid-template-columns:20px minmax(0,1fr) 66px 28px;padding:8px 6px 8px 2px}
+ #rolesGroup .kfd-row{grid-template-columns:20px repeat(2,minmax(0,1fr)) 28px;padding:8px 6px 8px 2px}
+ #rolesGroup .kfd-row .kfd-pick{grid-column:2}
+ #rolesGroup .kfd-row .kfd-percent{grid-column:3;justify-self:end;width:66px}
  #rolesGroup .kfd-row .kfd-select{grid-row:2}
  #rolesGroup .kfd-row .kfd-select:nth-of-type(1){grid-column:2/3}
  #rolesGroup .kfd-row .kfd-select:nth-of-type(2){grid-column:3/5}
