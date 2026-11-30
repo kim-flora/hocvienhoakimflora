@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kim Flora · Quản trị</title>
-<link rel="stylesheet" href="./portal.css?v=admin-settings"></head>
+<script>(function(){try{if(localStorage.getItem("sb-kqoyujqlkanwpdedqljr-auth-token")&&!/type=recovery/.test(location.hash)&&(function(n){return !n||Date.now()-n<216e5})(Number(localStorage.getItem("kf-admin-last-activity-v1")))){var d=document.documentElement;d.classList.add("kf-restoring");setTimeout(function(){d.classList.remove("kf-restoring")},30000)}}catch(e){}})();</script>
+<link rel="stylesheet" href="./portal.css?v=admin-settings"><style>html.kf-restoring #loginPanel{display:none!important}html:not(.kf-restoring) #restoreNotice{display:none}#restoreNotice{max-width:30rem;margin-inline:auto;text-align:center}</style></head>
 <body><main class="wrap"><header class="site-header"><h1 class="portal-brand" aria-label="Kim Flora Studio"><span class="portal-flower" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="portal-wordmark">Kim <em>Flora</em></span><span class="portal-signature">Studio<small>Màu sắc nở hoa</small></span></h1><nav><a class="portal-link" href="./guest.html">Cổng học viên</a></nav></header>
+<section class="card" id="restoreNotice" role="status"><p>Đang mở lại phiên làm việc…</p></section>
 <section class="card" id="loginPanel" aria-labelledby="loginTitle"><h2 id="loginTitle">Đăng nhập quản trị</h2>
 <p id="loginInfo">Đăng nhập bằng tài khoản quản trị Kim Flora.</p>
 <form id="adminLogin" class="hidden"><label for="adminEmail">Email quản trị</label><input type="email" id="adminEmail" required autocomplete="username"><label for="adminPassword">Mật khẩu quản trị</label><input type="password" id="adminPassword" required autocomplete="current-password"><div><button type="submit">Đăng nhập quản trị</button><button type="button" class="secondary" id="forgotAdminPassword">Quên mật khẩu?</button></div></form><form id="resetAdminPassword" class="hidden"><h3>Đặt lại mật khẩu quản trị</h3><p>Hãy nhập mật khẩu mới sau khi mở liên kết trong email khôi phục.</p><label for="recoveryPassword">Mật khẩu mới</label><input id="recoveryPassword" type="password" autocomplete="new-password" minlength="12" required><label for="recoveryConfirm">Nhập lại mật khẩu mới</label><input id="recoveryConfirm" type="password" autocomplete="new-password" minlength="12" required><div><button type="submit">Lưu mật khẩu mới</button></div></form></section>
@@ -1023,6 +1025,7 @@ async function restoreAdminSession(){
 }
 if(adminMode){
  await restoreAdminSession();
+ document.documentElement.classList.remove("kf-restoring");
  client.auth.onAuthStateChange((event,session)=>{
   if((event==="INITIAL_SESSION"||event==="SIGNED_IN")&&session&&!currentFrame&&!loginInProgress)
    setTimeout(()=>void restoreAdminSession(),0);

@@ -1,8 +1,10 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kim Flora · Cổng học viên</title>
 <script>(function(){var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));if(q.get("admin")==="1"||h.get("type")==="recovery"){q.delete("admin");var r=q.toString();location.replace("admin.html"+(r?"?"+r:"")+location.hash);}})();</script>
-<link rel="stylesheet" href="./portal.css?v=flower-plum"></head>
+<script>(function(){try{if(sessionStorage.getItem("kf_guest_session_v2")||localStorage.getItem("kf_guest_session_v2")){var d=document.documentElement;d.classList.add("kf-restoring");setTimeout(function(){d.classList.remove("kf-restoring")},30000)}}catch(e){}})();</script>
+<link rel="stylesheet" href="./portal.css?v=flower-plum"><style>html.kf-restoring #loginPanel{display:none!important}html:not(.kf-restoring) #restoreNotice{display:none}#restoreNotice{max-width:30rem;margin-inline:auto;text-align:center}</style></head>
 <body><main class="wrap"><header class="site-header"><h1 class="portal-brand" aria-label="Kim Flora Studio"><span class="portal-flower" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="portal-wordmark">Kim <em>Flora</em></span><span class="portal-signature">Studio<small>Màu sắc nở hoa</small></span></h1><nav><a class="portal-link" href="./admin.html">Cổng quản trị</a></nav></header>
+<section class="card" id="restoreNotice" role="status"><p>Đang mở lại phiên làm việc…</p></section>
 <section class="card" id="loginPanel" aria-labelledby="loginTitle"><h2 id="loginTitle">Đăng nhập học viên</h2>
 <p id="loginInfo">Nhập tên học viên và mật khẩu do Kim Flora cấp. Sau lần đăng nhập đầu tiên, hãy dùng lại cùng trình duyệt.</p>
 <form id="guestLogin"><label for="guestName">Tên học viên</label><input id="guestName" autocomplete="username" required maxlength="120"><label for="guestPassword">Mật khẩu truy cập</label><input id="guestPassword" type="password" autocomplete="current-password" required minlength="12" maxlength="256"><div><button type="submit">Vào xem tài liệu</button></div></form>
@@ -30,7 +32,7 @@ $("loginInfo").textContent="Nhập tên học viên và mật khẩu do Kim Flor
 const guestSessionKey="kf_guest_session_v2";
 const guestDeviceKey="kf_guest_browser_token_v1";
 let guestSession=null;
-try{guestSession=sessionStorage.getItem(guestSessionKey);}catch(_){}
+try{guestSession=sessionStorage.getItem(guestSessionKey)||localStorage.getItem(guestSessionKey);}catch(_){}
 function guestDevice(){
  const saved=localStorage.getItem(guestDeviceKey);
  if(saved&&/^[a-f0-9]{64}$/.test(saved))return saved;
@@ -42,6 +44,7 @@ function guestDevice(){
 function forgetGuestSession(){
  guestSession=null;
  try{sessionStorage.removeItem(guestSessionKey);}catch(_){}
+ try{localStorage.removeItem(guestSessionKey);}catch(_){}
 }
 let adminSession=null,currentFrame=null,visibleText="",editorSnapshot=null,guestSnapshot=null;
 const say=t=>$("message").textContent=t;
@@ -321,6 +324,7 @@ $("guestLogin").onsubmit=async e=>{
   const result=await api("login",{name:$("guestName").value,password:$("guestPassword").value,device});
   guestSession=result.session;
   try{sessionStorage.setItem(guestSessionKey,guestSession);}catch(_){}
+  try{localStorage.setItem(guestSessionKey,guestSession);}catch(_){}
   $("guestPassword").value="";
   await loadGuestContent();say("");
  }catch(err){forgetGuestSession();say(err.message);}
@@ -490,10 +494,10 @@ async function restoreAdminSession(){
 if(!adminMode&&guestSession){
  guestSubmit.disabled=true;
  void loadGuestContent().then(()=>say("")).catch(err=>{
-  forgetGuestSession();
-  say(err.status===401?"Phiên truy cập đã hết hạn. Vui lòng đăng nhập lại.":err.message);
- }).finally(()=>{guestSubmit.disabled=false;});
-}
+  if(err.status===401){forgetGuestSession();say("Phiên truy cập đã hết hạn. Vui lòng đăng nhập lại.");}
+  else say("Không tải được tài liệu: "+err.message+" Phiên đăng nhập vẫn được giữ, vui lòng tải lại trang.");
+ }).finally(()=>{guestSubmit.disabled=false;document.documentElement.classList.remove("kf-restoring");});
+}else document.documentElement.classList.remove("kf-restoring");
 if(adminMode){
  await restoreAdminSession();
  client.auth.onAuthStateChange((event,session)=>{
