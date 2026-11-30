@@ -4,7 +4,7 @@ Hướng dẫn cho Claude khi làm việc với repo này. Trả lời người 
 
 ## Cấu trúc hệ thống
 
-- GitHub Pages phục vụ cổng: `index.html` (đăng nhập), `admin.html` (quản trị), `guest.html` (học viên), `view.html` (chuyển hướng cũ sang `guest.html`), `guest-shim.js`, `editor-font-size.js`, `portal.css`.
+- GitHub Pages phục vụ cổng: `index.html` (đăng nhập), `admin.html` (quản trị), `guest.html` (học viên), `view.html` (chuyển hướng cũ sang `guest.html`), `editor-font-size.js`, `portal.css`.
 - **Nội dung bài học không nằm trong repo.** Nội dung nằm trên Supabase (dự án `kqoyujqlkanwpdedqljr`):
   - `public.kf_content`, khóa `published/main` → `content_value->>'html'`: toàn bộ HTML trang chính, gồm các trang bài học, CSS và JS.
   - `kf_modular.snapshot_entries(area, entry_key, entry_value)`: các chỉnh sửa người dùng làm trong trang quản trị. `area` là `local` hoặc `indexed`. **Bản `indexed` được ưu tiên khi hiển thị.** Khóa thường gặp:
