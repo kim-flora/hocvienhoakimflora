@@ -52,11 +52,12 @@ function installColorReadingLesson() {
     {role: "Nơ chính", ratio: "70–80% phần nơ", light: "Trung hoặc tối", tone: "Nhắc lại màu sâu trong hoa", chroma: "Trầm hoặc dịu", place: "Neo ở tay bó hoặc thân sản phẩm", avoid: "Nơ quá lớn và rực hơn hoa"}
   ];
 
-  const MYTHS = [
-    {myth: "Màu sáng luôn là màu dịu", truth: "Màu sáng vẫn có thể rất rực nếu độ bão hòa cao.", example: "Vàng chanh: sáng nhưng rực.", risk: "Sản phẩm bị chói dù tổng thể rất sáng.", check: "Nheo mắt: nếu màu vẫn bật mạnh, đó là màu rực.", fix: "Giảm diện tích màu rực hoặc thêm trắng, kem, xám."},
-    {myth: "Màu tối luôn là màu trầm", truth: "Một màu tối vẫn có thể đậm sắc và rất mạnh.", example: "Đỏ ngọc, xanh cô-ban.", risk: "Điểm tối tranh vai chính với cả khối hoa.", check: "Đặt cạnh một màu trung tính để xem mức bật màu.", fix: "Giảm tỷ lệ xuống 5–15% hoặc chuyển sang sắc dịu hơn."},
-    {myth: "Cùng họ màu thì chắc chắn hợp", truth: "Cùng họ nhưng khác sắc ẩn có thể làm màu bị lệch hoặc đục.", example: "Hồng đào (ánh ấm) đặt cạnh hồng tím (ánh lạnh).", risk: "Hai mảng màu đứng tách nhau, không liền khối.", check: "So màu dưới ánh sáng trắng và nhìn phần ngả ẩn.", fix: "Thêm màu liên kết có cả hai sắc ẩn, như hồng phấn hoặc kem."},
-    {myth: "Càng nhiều màu càng nghệ thuật", truth: "Nghệ thuật đến từ quan hệ màu, tỷ lệ và vị trí, không phải số lượng màu.", example: "Chỉ 3 màu: xanh cô-ban + cam + kem.", risk: "Rải nhiều màu làm mất điểm chính.", check: "Đếm số mảng màu lớn, không đếm số loại hoa.", fix: "Giữ 1 màu chủ, 1 màu hỗ trợ, 1 màu liên kết và 1 màu nhấn."}
+  // Lỗi thường gặp: Dấu hiệu | Nguyên nhân | Xử lý.
+  const MISTAKES = [
+    {sign: "Sản phẩm bị chói dù tổng thể rất sáng.", myth: "Màu sáng luôn là màu dịu", cause: "Màu sáng vẫn có thể rất rực nếu độ bão hòa cao, ví dụ vàng chanh: sáng nhưng rực.", check: "Nheo mắt nhìn: nếu màu vẫn bật mạnh, đó là màu rực.", fix: "Giảm diện tích màu rực hoặc thêm trắng, kem, xám để hạ độ chói."},
+    {sign: "Một điểm tối tranh vai chính với cả khối hoa.", myth: "Màu tối luôn là màu trầm", cause: "Màu tối vẫn có thể đậm sắc và rất mạnh, ví dụ đỏ ngọc, xanh cô-ban.", check: "Đặt cạnh một màu trung tính để xem mức bật màu.", fix: "Giảm tỷ lệ xuống 5–15% hoặc chuyển sang sắc dịu hơn."},
+    {sign: "Hai mảng màu đứng tách nhau, trông lệch hoặc đục.", myth: "Cùng họ màu thì chắc chắn hợp", cause: "Cùng họ nhưng khác sắc ẩn, ví dụ hồng đào (ánh ấm) đặt cạnh hồng tím (ánh lạnh).", check: "So màu dưới ánh sáng trắng, nhìn phần ngả ẩn của từng màu.", fix: "Thêm màu liên kết chứa cả hai sắc ẩn, như hồng phấn hoặc kem."},
+    {sign: "Nhìn vào không biết điểm chính ở đâu, rối mắt.", myth: "Càng nhiều màu càng nghệ thuật", cause: "Rải nhiều màu ngang nhau; cái đẹp đến từ quan hệ màu, tỷ lệ và vị trí, không phải số lượng màu.", check: "Đếm số mảng màu lớn, không đếm số loại hoa.", fix: "Giữ 1 màu chủ, 1 hỗ trợ, 1 liên kết và 1 nhấn, ví dụ chỉ 3 màu: xanh cô-ban + cam + kem."}
   ];
 
   const CHECKLIST = [
@@ -73,94 +74,90 @@ function installColorReadingLesson() {
   const swatch = name => SWATCH[key(name)] || null;
 
   const CSS = `
-#tab-reading .kfr{--ink:#1e1b4b;--muted:#5b6275;--line:#e6e4f0;--soft:#f7f6fc;--brand:#4338ca;--accent:#c2410c;color:#1f2433;font-size:12.5px;line-height:1.55}
+#tab-reading .kfr{--ink:#1e1b4b;--muted:#5b6275;--line:#e6e4f0;--soft:#f7f6fc;--brand:#4338ca;--accent:#c2410c;color:#1f2433;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;line-height:1.6}
 #tab-reading .kfr *{box-sizing:border-box}
 #tab-reading .kfr h2,#tab-reading .kfr h3,#tab-reading .kfr h4,#tab-reading .kfr p{margin:0}
 #tab-reading .kfr-hero{background:linear-gradient(135deg,#fff7f2,#f3f1ff);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px}
-#tab-reading .kfr-eyebrow{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
-#tab-reading .kfr-hero h2{font-size:18px;font-weight:800;color:var(--ink);margin:4px 0 6px}
+#tab-reading .kfr-eyebrow{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+#tab-reading .kfr-hero h2{font-size:20px;font-weight:800;color:var(--ink);margin:4px 0 6px}
 #tab-reading .kfr-hero p{color:var(--muted);max-width:62ch}
-#tab-reading .kfr-when{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:12px}
+#tab-reading .kfr-when{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:12px}
 #tab-reading .kfr-when div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-#tab-reading .kfr-when b{display:block;color:var(--ink);font-size:12px}
-#tab-reading .kfr-when span{color:var(--muted);font-size:11.5px}
-#tab-reading .kfr-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:0 0 14px;padding:0;list-style:none}
+#tab-reading .kfr-when b{display:block;color:var(--ink);font-size:15px}
+#tab-reading .kfr-when span{color:var(--muted);font-size:14px}
+#tab-reading .kfr-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:0 0 14px;padding:0;list-style:none}
 #tab-reading .kfr-steps button{all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:flex-start;width:100%;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 #tab-reading .kfr-steps button:hover,#tab-reading .kfr-steps button:focus-visible{border-color:var(--brand);box-shadow:0 0 0 2px #e0e7ff}
-#tab-reading .kfr-num{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:11px;font-weight:800}
-#tab-reading .kfr-steps b{display:block;font-size:12px;color:var(--ink)}
-#tab-reading .kfr-steps small{display:block;font-size:11px;color:var(--muted);line-height:1.35}
+#tab-reading .kfr-num{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:14px;font-weight:800}
+#tab-reading .kfr-steps b{display:block;font-size:15px;color:var(--ink)}
+#tab-reading .kfr-steps small{display:block;font-size:13.5px;color:var(--muted);line-height:1.35}
 #tab-reading .kfr-sec{border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px 16px;margin-bottom:12px;scroll-margin-top:12px}
 #tab-reading .kfr-head{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
-#tab-reading .kfr-head h3{font-size:15px;font-weight:800;color:var(--ink)}
-#tab-reading .kfr-head p{color:var(--muted);font-size:12px;margin-top:2px}
-#tab-reading .kfr-goal{background:var(--soft);border-left:3px solid var(--brand);border-radius:0 8px 8px 0;padding:7px 10px;margin-bottom:12px;font-size:12px}
+#tab-reading .kfr-head h3{font-size:17px;font-weight:800;color:var(--ink)}
+#tab-reading .kfr-head p{color:var(--muted);font-size:15px;margin-top:2px}
+#tab-reading .kfr-goal{background:var(--soft);border-left:3px solid var(--brand);border-radius:0 8px 8px 0;padding:8px 12px;margin-bottom:12px;font-size:15px}
 #tab-reading .kfr-goal b{color:var(--brand)}
-#tab-reading .kfr-axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+#tab-reading .kfr-axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 #tab-reading .kfr-axis{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;display:flex;flex-direction:column;gap:8px}
-#tab-reading .kfr-axis h4{font-size:13.5px;font-weight:800;color:var(--ink)}
-#tab-reading .kfr-ask{font-style:italic;color:var(--brand);font-size:12px}
+#tab-reading .kfr-axis h4{font-size:16px;font-weight:800;color:var(--ink)}
+#tab-reading .kfr-ask{font-style:italic;color:var(--brand);font-size:15px}
 #tab-reading .kfr-scale{height:12px;border-radius:99px;border:1px solid #0000001a}
-#tab-reading .kfr-scale-l{display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:var(--muted);margin-top:-4px}
+#tab-reading .kfr-scale-l{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted);margin-top:-4px}
 #tab-reading .kfr-dl{display:grid;gap:6px;margin:0}
-#tab-reading .kfr-dl dt{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+#tab-reading .kfr-dl dt{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 #tab-reading .kfr-dl dd{margin:0 0 2px}
 #tab-reading .kfr-example{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--soft);border-radius:10px;padding:10px 12px}
 #tab-reading .kfr-example .kfr-chip-c{width:34px;height:34px;border-radius:8px;border:1px solid #0000001a;flex:none}
 #tab-reading .kfr-tags{display:flex;flex-wrap:wrap;gap:5px}
-#tab-reading .kfr-tag{display:inline-block;padding:2px 8px;border-radius:99px;background:#fff;border:1px solid var(--line);font-size:11px;font-weight:700;color:var(--ink)}
+#tab-reading .kfr-tag{display:inline-block;padding:2px 9px;border-radius:99px;background:#fff;border:1px solid var(--line);font-size:13.5px;font-weight:700;color:var(--ink)}
 #tab-reading .kfr-feel-pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-#tab-reading .kfr-feel-pick button{all:unset;cursor:pointer;padding:5px 11px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:700;color:var(--ink)}
+#tab-reading .kfr-feel-pick button{all:unset;cursor:pointer;padding:6px 13px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:700;color:var(--ink)}
 #tab-reading .kfr-feel-pick button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
 #tab-reading .kfr-feel-pick button:focus-visible{box-shadow:0 0 0 2px #c7d2fe}
 #tab-reading .kfr-feel{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 #tab-reading .kfr-feel h4{font-size:16px;font-weight:800;color:var(--ink);margin-bottom:6px}
-#tab-reading .kfr-feel .kfr-label{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:8px 0 4px}
-#tab-reading .kfr-axis-row{display:grid;grid-template-columns:72px 1fr;gap:4px 8px;font-size:12px}
+#tab-reading .kfr-feel .kfr-label{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:8px 0 4px}
+#tab-reading .kfr-axis-row{display:grid;grid-template-columns:90px 1fr;gap:4px 8px;font-size:15px}
 #tab-reading .kfr-axis-row span:nth-child(odd){color:var(--muted)}
 #tab-reading .kfr-axis-row span:nth-child(even){font-weight:700}
 #tab-reading .kfr-sw{display:flex;flex-wrap:wrap;gap:6px}
-#tab-reading .kfr-sw span{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:3px 8px 3px 3px;border:1px solid var(--line);border-radius:99px;background:#fff}
-#tab-reading .kfr-sw i{width:16px;height:16px;border-radius:50%;border:1px solid #0000001f;display:inline-block}
+#tab-reading .kfr-sw span{display:inline-flex;align-items:center;gap:6px;font-size:14px;padding:3px 10px 3px 3px;border:1px solid var(--line);border-radius:99px;background:#fff}
+#tab-reading .kfr-sw i{width:18px;height:18px;border-radius:50%;border:1px solid #0000001f;display:inline-block}
 #tab-reading .kfr-ratio{display:flex;height:30px;border-radius:8px;overflow:hidden;border:1px solid #0000001a}
-#tab-reading .kfr-ratio div{display:grid;place-items:center;font-size:11px;font-weight:800;min-width:0;overflow:hidden;white-space:nowrap}
-#tab-reading .kfr-ratio-l{display:flex;font-size:10.5px;color:var(--muted);margin-top:3px}
+#tab-reading .kfr-ratio div{display:grid;place-items:center;font-size:13px;font-weight:800;min-width:0;overflow:hidden;white-space:nowrap}
+#tab-reading .kfr-ratio-l{display:flex;font-size:13px;color:var(--muted);margin-top:3px}
 #tab-reading .kfr-ratio-l span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#tab-reading .kfr-note{margin-top:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:7px 10px;font-size:12px}
+#tab-reading .kfr-note{margin-top:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 12px;font-size:15px}
 #tab-reading .kfr-note b{color:var(--accent)}
 #tab-reading .kfr-more{margin-top:10px}
-#tab-reading .kfr-more summary{cursor:pointer;font-weight:700;color:var(--brand);font-size:12px}
+#tab-reading .kfr-more summary{cursor:pointer;font-weight:700;color:var(--brand);font-size:15px}
 #tab-reading .kfr-table-wrap{overflow-x:auto;margin-top:8px;border:1px solid var(--line);border-radius:10px}
-#tab-reading .kfr-table{width:100%;border-collapse:collapse;font-size:11.5px;min-width:560px}
-#tab-reading .kfr-table th{background:var(--soft);color:var(--ink);text-align:left;font-weight:800;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
-#tab-reading .kfr-table td{padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+#tab-reading .kfr-table{width:100%;border-collapse:collapse;font-size:14px}
+#tab-reading .kfr-table th{background:var(--soft);color:var(--ink);text-align:left;font-weight:800;padding:8px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+#tab-reading .kfr-table td{padding:8px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top}
+#tab-reading .kfr-table th:last-child,#tab-reading .kfr-table td:last-child{border-right:0}
 #tab-reading .kfr-table tr:last-child td{border-bottom:0}
 #tab-reading .kfr-table td:first-child{font-weight:800;color:var(--ink);white-space:nowrap}
 #tab-reading .kfr-table .kfr-avoid{color:#b91c1c}
-#tab-reading .kfr-sub{font-size:12.5px;font-weight:800;color:var(--ink);margin:14px 0 2px}
+#tab-reading .kfr-sub{font-size:15.5px;font-weight:800;color:var(--ink);margin:14px 0 2px}
 #tab-reading .kfr-roles-bar{display:flex;height:34px;border-radius:9px;overflow:hidden;margin-bottom:4px}
-#tab-reading .kfr-roles-bar div{display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800;text-align:center;line-height:1.15;padding:0 2px}
-#tab-reading .kfr-myths{display:grid;gap:8px}
-#tab-reading .kfr-myth{border:1px solid var(--line);border-radius:12px;background:#fff}
-#tab-reading .kfr-myth summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;padding:10px 12px}
-#tab-reading .kfr-myth summary::-webkit-details-marker{display:none}
-#tab-reading .kfr-myth summary::after{content:"+";margin-left:auto;font-weight:800;color:var(--muted);font-size:16px}
-#tab-reading .kfr-myth[open] summary::after{content:"–"}
-#tab-reading .kfr-x{flex:none;font-size:10.5px;font-weight:800;color:#b91c1c;background:#fee2e2;border-radius:99px;padding:2px 8px}
-#tab-reading .kfr-myth summary b{color:var(--ink);font-size:13px}
-#tab-reading .kfr-myth-body{padding:0 12px 12px}
-#tab-reading .kfr-truth{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:7px 10px;margin-bottom:8px}
-#tab-reading .kfr-truth b{color:#047857}
-#tab-reading .kfr-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#tab-reading .kfr-grid2 div{background:var(--soft);border-radius:8px;padding:7px 10px}
-#tab-reading .kfr-grid2 dt{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-#tab-reading .kfr-grid2 dd{margin:2px 0 0}
+#tab-reading .kfr-roles-bar div{display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800;text-align:center;line-height:1.15;padding:0 2px}
 #tab-reading .kfr-check{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-#tab-reading .kfr-check label{display:flex;gap:8px;align-items:flex-start;cursor:pointer;padding:7px 10px;border:1px solid var(--line);border-radius:9px}
+#tab-reading .kfr-check label{font-size:15px;display:flex;gap:8px;align-items:flex-start;cursor:pointer;padding:7px 10px;border:1px solid var(--line);border-radius:9px}
 #tab-reading .kfr-check input{margin-top:2px;accent-color:#047857}
 #tab-reading .kfr-check input:checked+span{color:#047857;text-decoration:line-through}
 #tab-reading .kfr-empty{color:var(--muted);font-style:italic}
-@media (max-width:640px){#tab-reading .kfr-feel,#tab-reading .kfr-grid2{grid-template-columns:1fr}#tab-reading .kfr-hero,#tab-reading .kfr-sec{padding:12px}}
+#tab-reading .kfr-table td{min-width:88px}
+#tab-reading .kfr-err td:first-child{white-space:normal;min-width:200px}
+#tab-reading .kfr-err-myth{display:block;font-size:13px;font-weight:600;color:#b91c1c;margin-top:4px}
+@media (max-width:640px){#tab-reading .kfr-feel{grid-template-columns:1fr}
+#tab-reading .kfr-table-wrap{border:0;overflow:visible}
+#tab-reading .kfr-table,#tab-reading .kfr-table tbody,#tab-reading .kfr-table tr,#tab-reading .kfr-table td{display:block;width:100%;min-width:0}
+#tab-reading .kfr-table thead{display:none}
+#tab-reading .kfr-table tr{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}
+#tab-reading .kfr-table td{border-right:0;white-space:normal!important;padding:6px 12px}
+#tab-reading .kfr-table td:first-child{background:var(--soft);font-size:15px}
+#tab-reading .kfr-table td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;font-size:12.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}#tab-reading .kfr-hero,#tab-reading .kfr-sec{padding:12px}}
 `;
 
   function head(n, title, sub) {
@@ -239,7 +236,7 @@ function installColorReadingLesson() {
       <details class="kfr-more"><summary>Xem bảng so sánh tất cả ${data.length} cảm giác</summary>
         <div class="kfr-table-wrap"><table class="kfr-table">
           <thead><tr><th>Cảm giác</th><th>Độ sáng</th><th>Sắc ẩn</th><th>Độ màu</th><th>Họ màu phù hợp</th><th>Tỷ lệ</th></tr></thead>
-          <tbody>${data.map(x => `<tr><td>${esc(x["Cảm giác"])}</td><td>${esc(x["Độ sáng ưu tiên"])}</td><td>${esc(x["Sắc ẩn"])}</td><td>${esc(x["Độ màu"])}</td><td>${esc(x["Họ màu phù hợp"])}</td><td style="white-space:nowrap">${esc(x["Tỷ lệ gợi ý"])}</td></tr>`).join("")}</tbody>
+          <tbody>${data.map(x => `<tr><td data-label="Cảm giác">${esc(x["Cảm giác"])}</td><td data-label="Độ sáng">${esc(x["Độ sáng ưu tiên"])}</td><td data-label="Sắc ẩn">${esc(x["Sắc ẩn"])}</td><td data-label="Độ màu">${esc(x["Độ màu"])}</td><td data-label="Họ màu phù hợp">${esc(x["Họ màu phù hợp"])}</td><td data-label="Tỷ lệ" style="white-space:nowrap">${esc(x["Tỷ lệ gợi ý"])}</td></tr>`).join("")}</tbody>
         </table></div>
       </details>` : `<p class="kfr-empty">Chưa có dữ liệu cảm giác.</p>`;
     return `<section class="kfr-sec" id="kfr-s2">
@@ -252,7 +249,7 @@ function installColorReadingLesson() {
   function roleTable(rows) {
     return `<div class="kfr-table-wrap"><table class="kfr-table">
       <thead><tr><th>Vai trò</th><th>Diện tích</th><th>Độ sáng</th><th>Sắc ẩn</th><th>Độ màu</th><th>Cách đặt</th><th>Lỗi cần tránh</th></tr></thead>
-      <tbody>${rows.map(r => `<tr><td>${esc(r.role)}</td><td style="white-space:nowrap">${esc(r.ratio)}</td><td>${esc(r.light)}</td><td>${esc(r.tone)}</td><td>${esc(r.chroma)}</td><td>${esc(r.place)}</td><td class="kfr-avoid">${esc(r.avoid)}</td></tr>`).join("")}</tbody>
+      <tbody>${rows.map(r => `<tr><td data-label="Vai trò">${esc(r.role)}</td><td data-label="Diện tích" style="white-space:nowrap">${esc(r.ratio)}</td><td data-label="Độ sáng">${esc(r.light)}</td><td data-label="Sắc ẩn">${esc(r.tone)}</td><td data-label="Độ màu">${esc(r.chroma)}</td><td data-label="Cách đặt">${esc(r.place)}</td><td data-label="Lỗi cần tránh" class="kfr-avoid">${esc(r.avoid)}</td></tr>`).join("")}</tbody>
     </table></div>`;
   }
 
@@ -267,28 +264,24 @@ function installColorReadingLesson() {
       <div class="kfr-ratio-l" style="margin-bottom:10px"><span>Tỷ lệ tham khảo trên phần hoa</span></div>
       ${roleTable(ROLES)}
       <h4 class="kfr-sub">Giấy gói và nơ</h4>
-      <p style="color:var(--muted);font-size:12px;margin-bottom:2px">Tỷ lệ tính trên riêng phần giấy hoặc phần nơ.</p>
+      <p style="color:var(--muted);font-size:15px;margin-bottom:2px">Tỷ lệ tính trên riêng phần giấy hoặc phần nơ.</p>
       ${roleTable(WRAP)}
     </section>`;
   }
 
   function mythSection() {
-    const items = MYTHS.map((m, i) => `
-      <details class="kfr-myth"${i === 0 ? " open" : ""}>
-        <summary><span class="kfr-x">Hiểu sai</span><b>“${esc(m.myth)}”</b></summary>
-        <div class="kfr-myth-body">
-          <p class="kfr-truth"><b>Đúng là:</b> ${esc(m.truth)}</p>
-          <dl class="kfr-grid2">
-            <div><dt>Ví dụ</dt><dd>${esc(m.example)}</dd></div>
-            <div><dt>Nếu dùng sai</dt><dd>${esc(m.risk)}</dd></div>
-            <div><dt>Cách kiểm tra</dt><dd>${esc(m.check)}</dd></div>
-            <div><dt>Cách sửa</dt><dd>${esc(m.fix)}</dd></div>
-          </dl>
-        </div>
-      </details>`).join("");
+    const rows = MISTAKES.map(m => `<tr>
+      <td data-label="Dấu hiệu">${esc(m.sign)}<span class="kfr-err-myth">Hiểu sai: “${esc(m.myth)}”</span></td>
+      <td data-label="Nguyên nhân">${esc(m.cause)}</td>
+      <td data-label="Xử lý"><b>Kiểm tra:</b> ${esc(m.check)}<br><b>Sửa:</b> ${esc(m.fix)}</td>
+    </tr>`).join("");
     return `<section class="kfr-sec" id="kfr-s4">
-      ${head(4, "Kiểm tra trước khi giao", "4 hiểu lầm hay gặp nhất khi đọc màu, và danh sách tự kiểm tra cuối cùng.")}
-      <div class="kfr-myths">${items}</div>
+      ${head(4, "Kiểm tra trước khi giao", "Nhìn sản phẩm, đối chiếu dấu hiệu với bảng dưới để tìm nguyên nhân và cách sửa.")}
+      <h4 class="kfr-sub" style="margin-top:0">Lỗi thường gặp khi đọc màu</h4>
+      <div class="kfr-table-wrap"><table class="kfr-table kfr-err">
+        <thead><tr><th>Dấu hiệu</th><th>Nguyên nhân</th><th>Xử lý</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
       <h4 class="kfr-sub">Danh sách tự kiểm tra</h4>
       <ul class="kfr-check">${CHECKLIST.map(c => `<li><label><input type="checkbox"><span>${esc(c)}</span></label></li>`).join("")}</ul>
     </section>`;
@@ -308,7 +301,7 @@ function installColorReadingLesson() {
       ["Đọc màu", "Gọi tên màu bằng 3 trục"],
       ["Chọn theo cảm giác", "Từ mong muốn của khách ra bộ màu"],
       ["Phân vai & tỷ lệ", "Màu nào làm gì, chiếm bao nhiêu"],
-      ["Kiểm tra", "Tránh 4 lỗi hay gặp"]
+      ["Kiểm tra", "Dấu hiệu, nguyên nhân, cách sửa"]
     ];
     tab.innerHTML = `<div class="kfr">
       <header class="kfr-hero">

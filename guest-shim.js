@@ -41,9 +41,9 @@
     try{dest=new URL(link.getAttribute("href"),document.baseURI);}
     catch(_){return;}
     const raw=(link.getAttribute("href")||"").trim();
-    const portalPath=/\/hocvienhoakimflora\/(?:guest\.html|index\.html)?\/?$/i;
+    const portalPath=/\/hocvienhoakimflora\/(?:guest\.html|admin\.html|view\.html|index\.html)?\/?$/i;
     const pointsToPortal=(dest.hostname==="kim-flora.github.io"&&portalPath.test(dest.pathname))
-      || /^(?:\.?\/)?(?:guest|index)\.html(?:[?#]|$)/i.test(raw);
+      || /^(?:\.?\/)?(?:guest|admin|view|index)\.html(?:[?#]|$)/i.test(raw);
     if(pointsToPortal){
       event.preventDefault();
       event.stopImmediatePropagation();
