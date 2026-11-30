@@ -87,6 +87,25 @@ async function login(name:string,password:string,device:string,req:Request){
   }
  }
 }
+// Thành viên trả phí (Supabase Auth): máy chủ kiểm tra còn hạn trước khi trả nội dung.
+async function memberUser(req:Request){
+ const token=req.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
+ if(!token)return null;
+ const {data,error}=await service.auth.getUser(token);
+ if(error||!data?.user?.id)return null;
+ return data.user;
+}
+async function memberAccess(req:Request,device:string,claim:boolean){
+ if(!validDevice(device))return {code:400,error:"Hãy bật bộ nhớ trình duyệt để xem tài liệu."};
+ const user=await memberUser(req);
+ if(!user)return {code:401,error:"Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."};
+ if(await isAdmin(req))return {code:200};
+ const {data,error}=await service.rpc("kf_member_access",{p_user:user.id,p_device:await digest(device),p_claim:claim});
+ if(error)throw new Error("Member access unavailable");
+ if(!data?.active)return {code:402,error:"Tài khoản chưa có gói hoặc gói đã hết hạn."};
+ if(!data.device_ok)return {code:409,error:"Tài khoản vừa được mở trên một thiết bị khác. Mỗi tài khoản chỉ xem trên một thiết bị cùng lúc."};
+ return {code:200};
+}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{headers:cors});
  if(req.method!=="POST")return out(405,{error:"Method not allowed"});
@@ -109,6 +128,14 @@ Deno.serve(async req=>{
    const session=String(b.session||"");
    if(/^[a-f0-9]{64}$/.test(session)&&validDevice(device))await rpc("logout",{token_digest:await digest(session),device_digest:await digest(device)});
    return out(200,{ok:true});
+  }
+  if(action==="member-read"||action==="member-status"){
+   const access=await memberAccess(req,device,action==="member-read");
+   if(access.code!==200)return out(access.code,{error:access.error});
+   if(action==="member-status")return out(200,{ok:true});
+   const key=String(b.key||"");
+   if(!/^published\/[A-Za-z0-9_-]{1,100}$/.test(key))return out(400,{error:"Khóa nội dung không hợp lệ."});
+   return out(200,{value:await readContent(key)});
   }
   if(!await isAdmin(req))return out(403,{error:"Chỉ quản trị viên có quyền thực hiện."});
   if(action==="create-guest"){
@@ -135,6 +162,13 @@ Deno.serve(async req=>{
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return out(400,{error:"ID không hợp lệ."});
    const result=await rpc(action,{id});
    if(!result.ok)return out(409,{error:"Hãy thu hồi mã Guest trước khi xóa."});
+   return out(200,{ok:true});
+  }
+  if(action==="confirm-member"){
+   const id=String(b.id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return out(400,{error:"ID không hợp lệ."});
+   const {error}=await service.auth.admin.updateUserById(id,{email_confirm:true});
+   if(error)return out(400,{error:"Không xác nhận được email thành viên."});
    return out(200,{ok:true});
   }
   if(action==="admin-read"){

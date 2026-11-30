@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kim Flora · Quản trị</title>
-<link rel="stylesheet" href="./portal.css?v=admin-settings"></head>
+<link rel="stylesheet" href="./portal.css?v=member-1"></head>
 <body><main class="wrap"><header class="site-header"><h1 class="portal-brand" aria-label="Kim Flora Studio"><span class="portal-flower" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="portal-wordmark">Kim <em>Flora</em></span><span class="portal-signature">Studio<small>Màu sắc nở hoa</small></span></h1><nav><a class="portal-link" href="./guest.html">Cổng học viên</a></nav></header>
 <section class="card" id="loginPanel" aria-labelledby="loginTitle"><h2 id="loginTitle">Đăng nhập quản trị</h2>
 <p id="loginInfo">Đăng nhập bằng tài khoản quản trị Kim Flora.</p>
@@ -16,6 +16,21 @@
 <button id="createGuest" type="submit">Cấp quyền Guest</button>
 </form>
 <h3>Danh sách mật khẩu Guest</h3><div id="customerList"></div>
+<hr><h3>Thành viên &amp; doanh thu</h3>
+<div id="billingStats" class="billing-stats"></div>
+<details class="billing-block" id="billingSettingsBlock"><summary>Giá gói và tài khoản nhận tiền</summary>
+<form id="billingSettings" class="billing-form">
+<label for="billingPrice">Giá gói 1 năm (đồng)</label><input id="billingPrice" type="number" min="10000" max="100000000" step="1000" inputmode="numeric" placeholder="Để trống = chưa mở bán">
+<label for="billingBank">Mã ngân hàng (theo SePay)</label><input id="billingBank" list="billingBankList" maxlength="20" placeholder="Ví dụ: MBBank, Vietcombank, ACB"><datalist id="billingBankList"><option value="MBBank"><option value="Vietcombank"><option value="ACB"><option value="Techcombank"><option value="VPBank"><option value="TPBank"><option value="BIDV"><option value="VietinBank"><option value="Sacombank"><option value="OCB"><option value="MSB"><option value="KienLongBank"></datalist>
+<label for="billingAccount">Số tài khoản nhận tiền</label><input id="billingAccount" maxlength="30" inputmode="numeric" autocomplete="off">
+<label for="billingName">Tên chủ tài khoản</label><input id="billingName" maxlength="80" autocomplete="off">
+<button id="billingSave" type="submit">Lưu cài đặt bán hàng</button>
+</form></details>
+<h4 class="billing-h">Giao dịch cần xử lý</h4><div id="billingUnmatched" class="billing-table-wrap"></div>
+<h4 class="billing-h">Doanh thu 12 tháng</h4><div id="billingMonths" class="billing-table-wrap"></div>
+<h4 class="billing-h">Giao dịch gần đây</h4><div id="billingPayments" class="billing-table-wrap"></div>
+<h4 class="billing-h">Thành viên</h4><input id="billingMemberSearch" type="search" placeholder="Tìm theo email"><div id="billingMembers" class="billing-table-wrap"></div>
+<button id="billingRefresh" type="button" class="secondary">Tải lại số liệu</button>
 <h3>Đổi mật khẩu quản trị</h3><label for="adminNewPassword">Mật khẩu quản trị mới</label><input id="adminNewPassword" type="password" minlength="12" autocomplete="new-password" placeholder="Tối thiểu 12 ký tự"><button id="changeAdminPassword" class="secondary">Đổi mật khẩu quản trị</button><hr><h3>Xuất bản thay đổi</h3><p>Thay đổi đã lưu trong khung tài liệu sẽ tự đồng bộ lên website khi có kết nối. Chỉ khi hiện “Đã lưu lên website” mới xác nhận máy chủ đã nhận dữ liệu.</p><button id="kfRecoverComposition" type="button" class="secondary">Khôi phục bài Bố cục từ thiết bị này</button><span id="kfRecoverInfo" role="status"></span> <label for="kfImportHtmlFile" style="font-size:13px;font-weight:700;display:block;margin-top:14px">Nhập file index.html mới từ Kim Flora Studio</label><input id="kfImportHtmlFile" type="file" accept=".html,.htm,text/html" style="max-width:100%;margin:6px 0"><button id="kfImportHtml" type="button" class="secondary">Sao chép HTML vào trang quản trị</button><button id="kfBackup" class="secondary">Tải bản sao lưu JSON</button><button id="kfPublish" type="button">Đồng bộ ngay</button></section>
 </main>
 <script type="module">
@@ -278,6 +293,7 @@ function showAccountSettings(){
  window.scrollTo({top:0,behavior:"instant"});
  void refreshRecoveryInfo();
  void listGuests().catch(err=>say(err.message));
+ void loadBilling().catch(err=>say("Không tải được số liệu thành viên: "+err.message));
 }
 function showLessons(){
  $("adminPanel").classList.add("hidden");
@@ -842,6 +858,7 @@ async function loadAdminStudio(session){
  $("kfQuickBackup").classList.remove("hidden");
  say("");
  void listGuests().catch(err=>console.warn("Tải danh sách Guest:",err));
+ void loadBilling().catch(err=>console.warn("Tải số liệu thành viên:",err));
  void flushPending();
 }
 $("adminLogin").onsubmit=async e=>{
@@ -914,6 +931,124 @@ async function listGuests(){
   $("customerList").append(row);
  }
 }
+
+// ===== Thành viên & doanh thu =====
+const billVnd=n=>new Intl.NumberFormat("vi-VN").format(Number(n)||0)+" đ";
+const billDate=new Intl.DateTimeFormat("vi-VN",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Asia/Ho_Chi_Minh"});
+const billTime=new Intl.DateTimeFormat("vi-VN",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Ho_Chi_Minh"});
+let billingData=null;
+function billCell(tr,label,content){
+ const td=document.createElement("td");td.dataset.label=label;
+ if(content instanceof Node)td.append(content);else td.textContent=content??"";
+ tr.append(td);return td;
+}
+function billTable(headers,rows,empty){
+ if(!rows.length){const p=document.createElement("p");p.className="billing-empty";p.textContent=empty;return p;}
+ const table=document.createElement("table");table.className="billing-table";
+ const head=table.createTHead().insertRow();
+ for(const h of headers){const th=document.createElement("th");th.textContent=h;head.append(th);}
+ const body=table.createTBody();
+ for(const build of rows){const tr=body.insertRow();build(tr);}
+ return table;
+}
+function billButton(text,onclick,secondary=true){
+ const b=document.createElement("button");b.type="button";b.textContent=text;if(secondary)b.className="secondary";
+ b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await onclick();}catch(e){say(e.message);}finally{b.disabled=false;}};
+ return b;
+}
+async function billingRpc(name,args){
+ const {data,error}=await client.rpc(name,args);
+ if(error)throw new Error(error.message);
+ return data;
+}
+async function loadBilling(){
+ if(!adminSession)return;
+ billingData=await billingRpc("kf_admin_billing");
+ renderBilling();
+}
+function renderBilling(){
+ const d=billingData;if(!d)return;
+ const st=d.stats||{};
+ const renewRate=st.due_members>0?Math.round(100*st.renewed_members/st.due_members)+"%":"Chưa có dữ liệu";
+ const tiles=[["Thành viên đang còn hạn",st.members_active],["Tài khoản đã đăng ký",st.members_total],["Hết hạn trong 30 ngày",st.expiring_30d],
+  ["Doanh thu tháng này",billVnd(st.revenue_month)],["Tổng doanh thu",billVnd(st.revenue_total)],["Đơn thanh toán tháng này",st.orders_paid_month],
+  ["Tỷ lệ gia hạn",renewRate],["Giao dịch cần xử lý",st.unmatched]];
+ $("billingStats").replaceChildren(...tiles.map(([k,v])=>{const t=document.createElement("div");t.className="billing-tile";const b=document.createElement("strong");b.textContent=v;const s=document.createElement("span");s.textContent=k;t.append(b,s);return t;}));
+ const set=d.settings||{};
+ if(!$("billingSettings").contains(document.activeElement)){
+  $("billingPrice").value=d.plan?.price_vnd??"";
+  $("billingBank").value=set.bank_code||"";$("billingAccount").value=set.account_number||"";$("billingName").value=set.account_name||"";
+ }
+ if(!d.plan?.price_vnd||!set.bank_code||!set.account_number)$("billingSettingsBlock").open=true;
+ const payments=d.payments||[];
+ const statusText={matched:"Tự động khớp",manual:"Đã xác nhận tay",unmatched:"Cần xử lý"};
+ $("billingUnmatched").replaceChildren(billTable(["Thời gian","Số tiền","Nội dung chuyển khoản","Lý do","Xử lý"],
+  payments.filter(p=>p.status==="unmatched").map(p=>tr=>{
+   billCell(tr,"Thời gian",billTime.format(new Date(p.received_at)));billCell(tr,"Số tiền",billVnd(p.amount_vnd));
+   billCell(tr,"Nội dung",p.content||"");billCell(tr,"Lý do",p.note||"");
+   const box=document.createElement("div");box.className="billing-actions";
+   box.append(billButton("Kích hoạt theo mã đơn",async()=>{
+    const code=prompt("Nhập mã đơn của khách (dạng KFxxxxxx). Khách xem mã trong trang Tài khoản.",p.order_code||"");
+    if(!code)return;
+    await billingRpc("kf_admin_resolve_payment",{p_payment_id:p.id,p_order_code:code,p_ignore:false});
+    say("Đã kích hoạt đơn "+code.toUpperCase()+".");await loadBilling();
+   },false),billButton("Bỏ qua",async()=>{
+    if(!confirm("Bỏ qua giao dịch này (không kích hoạt ai)?"))return;
+    await billingRpc("kf_admin_resolve_payment",{p_payment_id:p.id,p_order_code:"",p_ignore:true});await loadBilling();
+   }));
+   billCell(tr,"Xử lý",box);
+  }),"Không có giao dịch nào cần xử lý."));
+ $("billingMonths").replaceChildren(billTable(["Tháng","Số giao dịch","Doanh thu"],
+  (d.revenue_by_month||[]).slice().reverse().map(m=>tr=>{const [y,mo]=m.month.split("-");billCell(tr,"Tháng",mo+"/"+y);billCell(tr,"Số giao dịch",m.count);billCell(tr,"Doanh thu",billVnd(m.amount));}),
+  "Chưa có doanh thu."));
+ $("billingPayments").replaceChildren(billTable(["Thời gian","Thành viên","Mã đơn","Số tiền","Trạng thái"],
+  payments.filter(p=>p.status!=="unmatched").slice(0,30).map(p=>tr=>{
+   billCell(tr,"Thời gian",billTime.format(new Date(p.received_at)));billCell(tr,"Thành viên",p.email||"");billCell(tr,"Mã đơn",p.order_code||"");
+   billCell(tr,"Số tiền",billVnd(p.amount_vnd));billCell(tr,"Trạng thái",(statusText[p.status]||p.status)+(p.note?" · "+p.note:""));
+  }),"Chưa có giao dịch."));
+ renderBillingMembers();
+}
+function renderBillingMembers(){
+ const term=$("billingMemberSearch").value.trim().toLowerCase();
+ const now=Date.now();
+ const list=(billingData?.members||[]).filter(m=>!term||(m.email||"").toLowerCase().includes(term)).slice(0,200);
+ $("billingMembers").replaceChildren(billTable(["Email","Ngày đăng ký","Trạng thái","Hạn dùng","Đã thanh toán","Thao tác"],
+  list.map(m=>tr=>{
+   const exp=m.expires_at?new Date(m.expires_at):null,active=exp&&exp.getTime()>now;
+   billCell(tr,"Email",m.email||"");billCell(tr,"Ngày đăng ký",billDate.format(new Date(m.created_at)));
+   billCell(tr,"Trạng thái",(active?"Còn hạn":exp?"Hết hạn":"Chưa mua")+(m.email_confirmed?"":" · Chưa xác nhận email")+(m.pending_code?" · Chờ thanh toán "+m.pending_code:""));
+   billCell(tr,"Hạn dùng",exp?billDate.format(exp):"—");billCell(tr,"Đã thanh toán",m.paid_orders+" lần");
+   const box=document.createElement("div");box.className="billing-actions";
+   box.append(billButton("Đặt hạn dùng",async()=>{
+    const cur=exp?exp.toISOString().slice(0,10):"";
+    const value=prompt("Nhập ngày hết hạn (YYYY-MM-DD). Để trống để khóa tài khoản ngay.",cur);
+    if(value===null)return;
+    let at=null;
+    if(value.trim()){
+     if(!/^\d{4}-\d{2}-\d{2}$/.test(value.trim()))throw new Error("Ngày cần có dạng YYYY-MM-DD.");
+     at=new Date(value.trim()+"T23:59:59+07:00").toISOString();
+    }
+    await billingRpc("kf_admin_set_member_expiry",{p_user:m.user_id,p_expires_at:at});
+    say("Đã cập nhật hạn dùng cho "+m.email+".");await loadBilling();
+   }));
+   if(!m.email_confirmed)box.append(billButton("Xác nhận email",async()=>{
+    await api("confirm-member",{id:m.user_id},adminSession?.access_token);say("Đã xác nhận email "+m.email+".");await loadBilling();
+   }));
+   billCell(tr,"Thao tác",box);
+  }),term?"Không tìm thấy thành viên.":"Chưa có thành viên đăng ký."));
+}
+$("billingMemberSearch").oninput=renderBillingMembers;
+$("billingRefresh").onclick=()=>void loadBilling().catch(e=>say("Không tải được số liệu: "+e.message));
+$("billingSettings").onsubmit=async e=>{
+ e.preventDefault();
+ const raw=$("billingPrice").value.trim();
+ const price=raw?Number(raw):null;
+ if(price!==null&&(!Number.isInteger(price)||price<10000))return say("Giá cần là số nguyên từ 10.000 đồng.");
+ try{
+  billingData=await billingRpc("kf_admin_set_billing",{p_price:price,p_bank_code:$("billingBank").value,p_account_number:$("billingAccount").value,p_account_name:$("billingName").value});
+  renderBilling();say("Đã lưu cài đặt bán hàng.");
+ }catch(err){say("Chưa lưu được: "+err.message);}
+};
 function downloadJSON(data){
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
  const href=URL.createObjectURL(blob),link=document.createElement("a");
