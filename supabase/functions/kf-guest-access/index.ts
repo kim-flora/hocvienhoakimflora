@@ -7,6 +7,34 @@ const service=createClient(url,serviceKey,{auth:{persistSession:false,autoRefres
 const enc=new TextEncoder();
 const cors={"Access-Control-Allow-Origin":"https://kim-flora.github.io","Access-Control-Allow-Methods":"POST,OPTIONS","Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Content-Type":"application/json","Cache-Control":"no-store"};
 const out=(code:number,value:unknown)=>new Response(JSON.stringify(value),{status:code,headers:cors});
+// Nén gzip các phản hồi lớn để giảm dữ liệu tải ra (egress).
+async function outZip(req:Request,code:number,value:unknown){
+ const body=JSON.stringify(value);
+ if(body.length<2048||!/\bgzip\b/i.test(req.headers.get("Accept-Encoding")||""))return out(code,value);
+ try{
+  const stream=new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"));
+  const zipped=await new Response(stream).arrayBuffer();
+  return new Response(zipped,{status:code,headers:{...cors,"Content-Encoding":"gzip","Vary":"Accept-Encoding"}});
+ }catch(_){return new Response(body,{status:code,headers:cors});}
+}
+const LITE_KEYS=new Set(["published/main","published/snapshot"]);
+// Bản rút gọn: ảnh nhúng thay bằng kfimg:<md5>; trả {unchanged:true} nếu trình duyệt đã có đúng phiên bản.
+async function readPart(req:Request,b:Record<string,unknown>,key:string){
+ if(Array.isArray(b.images)){
+  const hashes=b.images.map(String).filter(h=>/^[0-9a-f]{32}$/.test(h)).slice(0,80);
+  if(!hashes.length)return out(200,{images:{}});
+  const {data,error}=await service.rpc("kf_service_read_images",{p_hashes:hashes});
+  if(error)throw error;
+  return await outZip(req,200,{images:data||{}});
+ }
+ if(b.lite===true&&LITE_KEYS.has(key)){
+  const have=typeof b.have==="string"&&/^[0-9a-f]{32}$/.test(b.have)?b.have:null;
+  const {data,error}=await service.rpc("kf_service_read_lite",{p_key:key,p_have:have});
+  if(error)throw error;
+  return await outZip(req,200,{lite:true,...(data||{value:null})});
+ }
+ return await readVersioned(req,key,b.have);
+}
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
 const bytes=(input:string)=>new Uint8Array((input.match(/.{2}/g)||[]).map(x=>parseInt(x,16)));
 function random(n:number){const b=new Uint8Array(n);crypto.getRandomValues(b);return hex(b);}
@@ -45,6 +73,20 @@ async function readContent(key:string){
  const {data,error}=await service.from("kf_content").select("content_value").eq("content_key",key).maybeSingle();
  if(error)throw error;
  return data?.content_value??null;
+}
+// Fingerprint computed inside Postgres (kf_service_content_version), so checking
+// for changes does not move the document. Returns null if the migration is missing.
+async function contentVersion(key:string){
+ const {data,error}=await service.rpc("kf_service_content_version",{p_key:key});
+ if(error){console.warn("kf-guest-access: content version unavailable");return null;}
+ return typeof data==="string"&&data?data:null;
+}
+// Clients send the version they already cached as `have`; skip the body when it still matches.
+// The version is taken before the read, so a concurrent publish only causes one extra download.
+async function readVersioned(req:Request,key:string,have:unknown){
+ const version=await contentVersion(key);
+ if(version&&typeof have==="string"&&have===version)return out(200,{unchanged:true,version});
+ return await outZip(req,200,{value:await readContent(key),version});
 }
 const validDevice=(device:string)=>/^[a-f0-9]{64}$/.test(device);
 const normalizeName=(name:string)=>name.trim().normalize("NFC").toLocaleLowerCase("vi");
@@ -87,6 +129,25 @@ async function login(name:string,password:string,device:string,req:Request){
   }
  }
 }
+// Thành viên trả phí (Supabase Auth): máy chủ kiểm tra còn hạn trước khi trả nội dung.
+async function memberUser(req:Request){
+ const token=req.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
+ if(!token)return null;
+ const {data,error}=await service.auth.getUser(token);
+ if(error||!data?.user?.id)return null;
+ return data.user;
+}
+async function memberAccess(req:Request,device:string,claim:boolean){
+ if(!validDevice(device))return {code:400,error:"Hãy bật bộ nhớ trình duyệt để xem tài liệu."};
+ const user=await memberUser(req);
+ if(!user)return {code:401,error:"Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."};
+ if(await isAdmin(req))return {code:200};
+ const {data,error}=await service.rpc("kf_member_access",{p_user:user.id,p_device:await digest(device),p_claim:claim});
+ if(error)throw new Error("Member access unavailable");
+ if(!data?.active)return {code:402,error:"Tài khoản chưa có gói hoặc gói đã hết hạn."};
+ if(!data.device_ok)return {code:409,error:"Tài khoản vừa được mở trên một thiết bị khác. Mỗi tài khoản chỉ xem trên một thiết bị cùng lúc."};
+ return {code:200};
+}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{headers:cors});
  if(req.method!=="POST")return out(405,{error:"Method not allowed"});
@@ -103,12 +164,39 @@ Deno.serve(async req=>{
    if(!await validGuest(String(b.session||""),device))return out(401,{error:"Phiên khách hết hạn hoặc đã bị thu hồi."});
    const key=String(b.key||"");
    if(!/^published\/[A-Za-z0-9_-]{1,100}$/.test(key))return out(400,{error:"Khóa nội dung không hợp lệ."});
-   return out(200,{value:await readContent(key)});
+   return await readPart(req,b,key);
   }
   if(action==="guest-logout"){
    const session=String(b.session||"");
    if(/^[a-f0-9]{64}$/.test(session)&&validDevice(device))await rpc("logout",{token_digest:await digest(session),device_digest:await digest(device)});
    return out(200,{ok:true});
+  }
+  if(action==="member-signup"){
+   // Tạo tài khoản đã xác nhận sẵn: khách không phải chờ email xác nhận.
+   const email=String(b.email||"").trim().toLowerCase();
+   const password=typeof b.password==="string"?b.password:"";
+   if(email.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return out(400,{error:"Email không hợp lệ."});
+   if(password.length<8||password.length>128)return out(400,{error:"Mật khẩu cần từ 8 đến 128 ký tự."});
+   const edgeIp=req.headers.get("cf-connecting-ip")?.trim()||"unknown";
+   const reservation=await service.rpc("kf_guest_reserve_login",{bucket:await hmac("member-signup:"+edgeIp)});
+   if(reservation.error)throw new Error("Signup limiter unavailable");
+   if(reservation.data===null)return out(429,{error:"Đăng ký quá nhiều lần. Vui lòng thử lại sau."});
+   const {error}=await service.auth.admin.createUser({email,password,email_confirm:true});
+   if(error){
+    if(/already|exists|registered/i.test(error.message))return out(409,{error:"Email này đã có tài khoản. Hãy đăng nhập hoặc dùng Quên mật khẩu."});
+    if(/password/i.test(error.message))return out(400,{error:"Mật khẩu quá yếu. Hãy dùng ít nhất 8 ký tự, có chữ và số."});
+    console.error("member-signup",error.message);
+    return out(400,{error:"Chưa tạo được tài khoản. Vui lòng thử lại."});
+   }
+   return out(200,{ok:true});
+  }
+  if(action==="member-read"||action==="member-status"){
+   const access=await memberAccess(req,device,action==="member-read");
+   if(access.code!==200)return out(access.code,{error:access.error});
+   if(action==="member-status")return out(200,{ok:true});
+   const key=String(b.key||"");
+   if(!/^published\/[A-Za-z0-9_-]{1,100}$/.test(key))return out(400,{error:"Khóa nội dung không hợp lệ."});
+   return await readPart(req,b,key);
   }
   if(!await isAdmin(req))return out(403,{error:"Chỉ quản trị viên có quyền thực hiện."});
   if(action==="create-guest"){
@@ -137,11 +225,19 @@ Deno.serve(async req=>{
    if(!result.ok)return out(409,{error:"Hãy thu hồi mã Guest trước khi xóa."});
    return out(200,{ok:true});
   }
+  if(action==="confirm-member"){
+   const id=String(b.id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return out(400,{error:"ID không hợp lệ."});
+   const {error}=await service.auth.admin.updateUserById(id,{email_confirm:true});
+   if(error)return out(400,{error:"Không xác nhận được email thành viên."});
+   return out(200,{ok:true});
+  }
   if(action==="admin-read"){
    const key=String(b.key||"");
    if(!/^published\/[A-Za-z0-9_-]{1,100}$/.test(key))return out(400,{error:"Khóa nội dung không hợp lệ."});
-   return out(200,{value:await readContent(key)});
+   return await readPart(req,b,key);
   }
   return out(400,{error:"Hành động không hợp lệ."});
  }catch(e){console.error("kf-guest-access error",e instanceof Error?e.message:"unknown");return out(503,{error:"Lỗi hệ thống. Vui lòng thử lại."});}
 });
+
