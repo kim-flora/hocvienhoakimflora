@@ -27,6 +27,7 @@ import {captureLocalSnapshot,downloadSnapshotFile} from "./supabase/kim-flora-sy
 import {colorCurriculumScript, applyPaletteToneFilter, paletteToneFilterScript, savedPaletteLibraryScript} from "./color-curriculum.js?v=palette-library-2";
 import {colorReadingScript} from "./color-reading.js?v=reading-2";
 import {colorDesignScript} from "./color-design.js?v=design-2";
+import {readCached,clearContentCache} from "./kf-content-cache.js?v=1";
 const url="https://kqoyujqlkanwpdedqljr.supabase.co";
 const key="sb_publishable_jgSqB-1vyxcnojsbKJ3Tmg_8PsoZrvX";
 const client=createClient(url,key,{auth:{detectSessionInUrl:false}});
@@ -49,9 +50,10 @@ function guestDevice(){
  localStorage.setItem(guestDeviceKey,device);
  return device;
 }
-function forgetGuestSession(){
+function forgetGuestSession(clearCache=false){
  guestSession=null;
  try{sessionStorage.removeItem(guestSessionKey);}catch(_){}
+ if(clearCache)void clearContentCache();
 }
 let adminSession=null,currentFrame=null,visibleText="",editorSnapshot=null,guestSnapshot=null;
 const say=t=>$("message").textContent=t;
@@ -194,7 +196,7 @@ $("kfRecoverComposition").onclick=async()=>{
 };
 
 async function initializeAdminSnapshot(accessToken){
- const {value:server}=await api("admin-read",{key:"published/snapshot"},accessToken);
+ const server=await readCached(extra=>api("admin-read",{key:"published/snapshot",...extra},accessToken),"published/snapshot");
  const base=server?.format===1?server:{format:1,local:{},indexed:{}};
  // The original Studio and the admin portal share the same GitHub Pages origin.
  // Preserve every server-side edit and import only missing local composition edits.
@@ -339,10 +341,10 @@ $("guestLogin").onsubmit=async e=>{
 async function loadGuestContent(){
  const access={session:guestSession,device:guestDevice()};
  const [main,snapshot]=await Promise.all([
-  api("guest-read",{...access,key:"published/main"}),
-  api("guest-read",{...access,key:"published/snapshot"})
+  readCached(extra=>api("guest-read",{...access,key:"published/main",...extra}),"published/main"),
+  readCached(extra=>api("guest-read",{...access,key:"published/snapshot",...extra}),"published/snapshot")
  ]);
- showContent(main.value?.html||"",{readOnly:true,snapshot:snapshot.value});
+ showContent(main?.html||"",{readOnly:true,snapshot});
 }
 let checkingGuest=false;
 async function checkGuestSession(){
@@ -352,7 +354,7 @@ async function checkGuestSession(){
  try{await api("guest-status",{session,device:guestDevice()});}
  catch(error){
   if(guestSession===session&&error.status===401){
-   forgetGuestSession();
+   forgetGuestSession(true);
    $("viewer").replaceChildren();
    currentFrame=null;
    $("contentPanel").classList.add("hidden");
@@ -375,11 +377,11 @@ $("adminLogin").onsubmit=async e=>{
   adminSession=data.session;
   $("adminPassword").value="";
   const [result,snapshot]=await Promise.all([
-   api("admin-read",{key:"published/main"},data.session.access_token),
+   readCached(extra=>api("admin-read",{key:"published/main",...extra},data.session.access_token),"published/main"),
    initializeAdminSnapshot(data.session.access_token)
   ]);
   editorSnapshot=snapshot;
-  showContent(result.value?.html||"",{readOnly:false,snapshot:editorSnapshot});
+  showContent(result?.html||"",{readOnly:false,snapshot:editorSnapshot});
   $("openAccountSettings").classList.remove("hidden");
   $("kfQuickBackup").classList.remove("hidden");
   say("");void flushPending();
@@ -467,7 +469,7 @@ $("changeAdminPassword").onclick=async()=>{
  }catch(e){say("Chưa đổi được mật khẩu: "+e.message);}
 };
 $("logout").onclick=async()=>{
- if(guestSession){try{await api("guest-logout",{session:guestSession,device:guestDevice()});}catch(_){}forgetGuestSession();}
+ if(guestSession){try{await api("guest-logout",{session:guestSession,device:guestDevice()});}catch(_){}forgetGuestSession(true);}
  if(adminSession){await client.auth.signOut();adminSession=null;}
  if(memberSession){try{await memberClient.auth.signOut();}catch(_){}memberSession=null;}
  location.replace(location.pathname);
@@ -485,11 +487,11 @@ async function restoreAdminSession(){
   adminSession=session;
   if(currentFrame){$("loginPanel").classList.add("hidden");$("contentPanel").classList.remove("hidden");return;}
   const [content,snapshot]=await Promise.all([
-   api("admin-read",{key:"published/main"},session.access_token),
+   readCached(extra=>api("admin-read",{key:"published/main",...extra},session.access_token),"published/main"),
    initializeAdminSnapshot(session.access_token)
   ]);
   editorSnapshot=snapshot;
-  showContent(content.value?.html||"",{readOnly:false,snapshot:editorSnapshot});
+  showContent(content?.html||"",{readOnly:false,snapshot:editorSnapshot});
   $("openAccountSettings").classList.remove("hidden");
   say("");
   
@@ -501,7 +503,7 @@ async function restoreAdminSession(){
 if(!adminMode&&guestSession){
  guestSubmit.disabled=true;
  void loadGuestContent().then(()=>say("")).catch(err=>{
-  forgetGuestSession();
+  forgetGuestSession(err.status===401);
   say(err.status===401?"Phiên truy cập đã hết hạn. Vui lòng đăng nhập lại.":err.message);
  }).finally(()=>{guestSubmit.disabled=false;});
 }
@@ -616,11 +618,11 @@ async function loadMemberContent(){
  say("Đang tải tài liệu…");
  try{
   const [main,snapshot]=await Promise.all([
-   memberApi("member-read",{key:"published/main"}),
-   memberApi("member-read",{key:"published/snapshot"})
+   readCached(extra=>memberApi("member-read",{key:"published/main",...extra}),"published/main"),
+   readCached(extra=>memberApi("member-read",{key:"published/snapshot",...extra}),"published/snapshot")
   ]);
   $("memberPanel").classList.add("hidden");
-  showContent(main.value?.html||"",{readOnly:true,snapshot:snapshot.value});
+  showContent(main?.html||"",{readOnly:true,snapshot});
   $("openMemberAccount").classList.remove("hidden");
   say("");
  }catch(e){
@@ -638,6 +640,7 @@ async function enterMember(session){
 async function memberSignOut(message){
  stopMemberPoll();
  try{await memberClient.auth.signOut();}catch(_){}
+ void clearContentCache();
  memberSession=null;memberUser=null;memberState=null;
  closeMemberContent();
  $("memberPanel").classList.add("hidden");

@@ -7,6 +7,34 @@ const service=createClient(url,serviceKey,{auth:{persistSession:false,autoRefres
 const enc=new TextEncoder();
 const cors={"Access-Control-Allow-Origin":"https://kim-flora.github.io","Access-Control-Allow-Methods":"POST,OPTIONS","Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Content-Type":"application/json","Cache-Control":"no-store"};
 const out=(code:number,value:unknown)=>new Response(JSON.stringify(value),{status:code,headers:cors});
+// Nén gzip các phản hồi lớn để giảm dữ liệu tải ra (egress).
+async function outZip(req:Request,code:number,value:unknown){
+ const body=JSON.stringify(value);
+ if(body.length<2048||!/\bgzip\b/i.test(req.headers.get("Accept-Encoding")||""))return out(code,value);
+ try{
+  const stream=new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"));
+  const zipped=await new Response(stream).arrayBuffer();
+  return new Response(zipped,{status:code,headers:{...cors,"Content-Encoding":"gzip","Vary":"Accept-Encoding"}});
+ }catch(_){return new Response(body,{status:code,headers:cors});}
+}
+const LITE_KEYS=new Set(["published/main","published/snapshot"]);
+// Bản rút gọn: ảnh nhúng thay bằng kfimg:<md5>; trả {unchanged:true} nếu trình duyệt đã có đúng phiên bản.
+async function readPart(req:Request,b:Record<string,unknown>,key:string){
+ if(Array.isArray(b.images)){
+  const hashes=b.images.map(String).filter(h=>/^[0-9a-f]{32}$/.test(h)).slice(0,80);
+  if(!hashes.length)return out(200,{images:{}});
+  const {data,error}=await service.rpc("kf_service_read_images",{p_hashes:hashes});
+  if(error)throw error;
+  return await outZip(req,200,{images:data||{}});
+ }
+ if(b.lite===true&&LITE_KEYS.has(key)){
+  const have=typeof b.have==="string"&&/^[0-9a-f]{32}$/.test(b.have)?b.have:null;
+  const {data,error}=await service.rpc("kf_service_read_lite",{p_key:key,p_have:have});
+  if(error)throw error;
+  return await outZip(req,200,{lite:true,...(data||{value:null})});
+ }
+ return await outZip(req,200,{value:await readContent(key)});
+}
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
 const bytes=(input:string)=>new Uint8Array((input.match(/.{2}/g)||[]).map(x=>parseInt(x,16)));
 function random(n:number){const b=new Uint8Array(n);crypto.getRandomValues(b);return hex(b);}
@@ -122,7 +150,7 @@ Deno.serve(async req=>{
    if(!await validGuest(String(b.session||""),device))return out(401,{error:"Phiên khách hết hạn hoặc đã bị thu hồi."});
    const key=String(b.key||"");
    if(!/^published\/[A-Za-z0-9_-]{1,100}$/.test(key))return out(400,{error:"Khóa nội dung không hợp lệ."});
-   return out(200,{value:await readContent(key)});
+   return await readPart(req,b,key);
   }
   if(action==="guest-logout"){
    const session=String(b.session||"");
@@ -154,7 +182,7 @@ Deno.serve(async req=>{
    if(action==="member-status")return out(200,{ok:true});
    const key=String(b.key||"");
    if(!/^published\/[A-Za-z0-9_-]{1,100}$/.test(key))return out(400,{error:"Khóa nội dung không hợp lệ."});
-   return out(200,{value:await readContent(key)});
+   return await readPart(req,b,key);
   }
   if(!await isAdmin(req))return out(403,{error:"Chỉ quản trị viên có quyền thực hiện."});
   if(action==="create-guest"){
@@ -193,7 +221,7 @@ Deno.serve(async req=>{
   if(action==="admin-read"){
    const key=String(b.key||"");
    if(!/^published\/[A-Za-z0-9_-]{1,100}$/.test(key))return out(400,{error:"Khóa nội dung không hợp lệ."});
-   return out(200,{value:await readContent(key)});
+   return await readPart(req,b,key);
   }
   return out(400,{error:"Hành động không hợp lệ."});
  }catch(e){console.error("kf-guest-access error",e instanceof Error?e.message:"unknown");return out(503,{error:"Lỗi hệ thống. Vui lòng thử lại."});}

@@ -40,6 +40,7 @@ import {colorCurriculumScript, applyPaletteToneFilter, paletteToneFilterScript, 
 import {colorReadingScript} from "./color-reading.js?v=reading-2";
 import {colorDesignScript} from "./color-design.js?v=design-2";
 import {applyEditorFontSize,editorFontSizes} from "./editor-font-size.js";
+import {readCached} from "./kf-content-cache.js?v=1";
 const url="https://kqoyujqlkanwpdedqljr.supabase.co";
 const key="sb_publishable_jgSqB-1vyxcnojsbKJ3Tmg_8PsoZrvX";
 const client=createClient(url,key);
@@ -268,13 +269,20 @@ async function initializeAdminSnapshot(accessToken){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),90000);
  try{
-  // Snapshot is stored one key per row; the server assembles it for admins only.
-  const {data,error}=await client.rpc("kf_read_snapshot").abortSignal(controller.signal);
-  if(error||!data)throw error||new Error("Không tìm thấy dữ liệu chỉnh sửa.");
-  server=data;
- }catch(error){
-  console.warn("Read Studio snapshot through Data API",error);
-  ({value:server}=await api("admin-read",{key:"published/snapshot"},accessToken));
+  // Bản đệm trên trình duyệt: chỉ tải lại khi máy chủ có phiên bản mới.
+  server=await readCached(extra=>api("admin-read",{key:"published/snapshot",...extra},accessToken),"published/snapshot");
+  if(!server)throw new Error("Không tìm thấy dữ liệu chỉnh sửa.");
+ }catch(cacheError){
+  console.warn("Read Studio snapshot through cache",cacheError);
+  try{
+   // Snapshot is stored one key per row; the server assembles it for admins only.
+   const {data,error}=await client.rpc("kf_read_snapshot").abortSignal(controller.signal);
+   if(error||!data)throw error||new Error("Không tìm thấy dữ liệu chỉnh sửa.");
+   server=data;
+  }catch(error){
+   console.warn("Read Studio snapshot through Data API",error);
+   ({value:server}=await api("admin-read",{key:"published/snapshot"},accessToken));
+  }
  }finally{clearTimeout(timeout);}
  await recoveryReady;
  const base=server?.format===1?server:{format:1,local:{},indexed:{}};
@@ -817,13 +825,19 @@ async function loadAdminStudio(session){
  say("Đang tải tài liệu…");
  let html;
  try{
-  // The Data API grants access to published HTML only to verified admins.
-  const {data,error}=await client.from("kf_content").select("html:content_value->>html")
-   .eq("content_key","published/main").abortSignal(AbortSignal.timeout(25000)).maybeSingle();
-  if(!error&&typeof data?.html==="string"&&data.html.trim())html=data.html;
-  else{
-   const content=await api("admin-read",{key:"published/main"},session.access_token);
-   html=content?.value?.html;
+  try{
+   const cached=await readCached(extra=>api("admin-read",{key:"published/main",...extra},session.access_token),"published/main");
+   if(typeof cached?.html==="string"&&cached.html.trim())html=cached.html;
+  }catch(cacheError){console.warn("Read published HTML through cache",cacheError);}
+  if(!html){
+   // The Data API grants access to published HTML only to verified admins.
+   const {data,error}=await client.from("kf_content").select("html:content_value->>html")
+    .eq("content_key","published/main").abortSignal(AbortSignal.timeout(25000)).maybeSingle();
+   if(!error&&typeof data?.html==="string"&&data.html.trim())html=data.html;
+   else{
+    const content=await api("admin-read",{key:"published/main"},session.access_token);
+    html=content?.value?.html;
+   }
   }
  }catch(error){
   throw new Error("Không tải được tài liệu từ máy chủ. "+error.message);
