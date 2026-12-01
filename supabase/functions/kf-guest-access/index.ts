@@ -33,7 +33,7 @@ async function readPart(req:Request,b:Record<string,unknown>,key:string){
   if(error)throw error;
   return await outZip(req,200,{lite:true,...(data||{value:null})});
  }
- return await outZip(req,200,{value:await readContent(key)});
+ return await readVersioned(req,key,b.have);
 }
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
 const bytes=(input:string)=>new Uint8Array((input.match(/.{2}/g)||[]).map(x=>parseInt(x,16)));
@@ -73,6 +73,20 @@ async function readContent(key:string){
  const {data,error}=await service.from("kf_content").select("content_value").eq("content_key",key).maybeSingle();
  if(error)throw error;
  return data?.content_value??null;
+}
+// Fingerprint computed inside Postgres (kf_service_content_version), so checking
+// for changes does not move the document. Returns null if the migration is missing.
+async function contentVersion(key:string){
+ const {data,error}=await service.rpc("kf_service_content_version",{p_key:key});
+ if(error){console.warn("kf-guest-access: content version unavailable");return null;}
+ return typeof data==="string"&&data?data:null;
+}
+// Clients send the version they already cached as `have`; skip the body when it still matches.
+// The version is taken before the read, so a concurrent publish only causes one extra download.
+async function readVersioned(req:Request,key:string,have:unknown){
+ const version=await contentVersion(key);
+ if(version&&typeof have==="string"&&have===version)return out(200,{unchanged:true,version});
+ return await outZip(req,200,{value:await readContent(key),version});
 }
 const validDevice=(device:string)=>/^[a-f0-9]{64}$/.test(device);
 const normalizeName=(name:string)=>name.trim().normalize("NFC").toLocaleLowerCase("vi");
@@ -226,3 +240,4 @@ Deno.serve(async req=>{
   return out(400,{error:"Hành động không hợp lệ."});
  }catch(e){console.error("kf-guest-access error",e instanceof Error?e.message:"unknown");return out(503,{error:"Lỗi hệ thống. Vui lòng thử lại."});}
 });
+

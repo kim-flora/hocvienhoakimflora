@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kim Flora · Quản trị</title>
-<link rel="stylesheet" href="./portal.css?v=member-1"></head>
+<script>(function(){try{if(localStorage.getItem("sb-kqoyujqlkanwpdedqljr-auth-token")&&!/type=recovery/.test(location.hash)&&(function(n){return !n||Date.now()-n<216e5})(Number(localStorage.getItem("kf-admin-last-activity-v1")))){var d=document.documentElement;d.classList.add("kf-restoring");setTimeout(function(){d.classList.remove("kf-restoring")},30000)}}catch(e){}})();</script>
+<link rel="stylesheet" href="./portal.css?v=admin-settings"><style>html.kf-restoring #loginPanel{display:none!important}html:not(.kf-restoring) #restoreNotice{display:none}#restoreNotice{max-width:30rem;margin-inline:auto;text-align:center}</style></head>
 <body><main class="wrap"><header class="site-header"><h1 class="portal-brand" aria-label="Kim Flora Studio"><span class="portal-flower" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="portal-wordmark">Kim <em>Flora</em></span><span class="portal-signature">Studio<small>Màu sắc nở hoa</small></span></h1><nav><a class="portal-link" href="./guest.html">Cổng học viên</a></nav></header>
+<section class="card" id="restoreNotice" role="status"><p>Đang mở lại phiên làm việc…</p></section>
 <section class="card" id="loginPanel" aria-labelledby="loginTitle"><h2 id="loginTitle">Đăng nhập quản trị</h2>
 <p id="loginInfo">Đăng nhập bằng tài khoản quản trị Kim Flora.</p>
 <form id="adminLogin" class="hidden"><label for="adminEmail">Email quản trị</label><input type="email" id="adminEmail" required autocomplete="username"><label for="adminPassword">Mật khẩu quản trị</label><input type="password" id="adminPassword" required autocomplete="current-password"><div><button type="submit">Đăng nhập quản trị</button><button type="button" class="secondary" id="forgotAdminPassword">Quên mật khẩu?</button></div></form><form id="resetAdminPassword" class="hidden"><h3>Đặt lại mật khẩu quản trị</h3><p>Hãy nhập mật khẩu mới sau khi mở liên kết trong email khôi phục.</p><label for="recoveryPassword">Mật khẩu mới</label><input id="recoveryPassword" type="password" autocomplete="new-password" minlength="12" required><label for="recoveryConfirm">Nhập lại mật khẩu mới</label><input id="recoveryConfirm" type="password" autocomplete="new-password" minlength="12" required><div><button type="submit">Lưu mật khẩu mới</button></div></form></section>
@@ -54,7 +56,7 @@ let adminSession=null,currentFrame=null,editorSnapshot=null,guestSnapshot=null;
 const KF_IDLE_KEY="kf-admin-last-activity-v1",KF_IDLE_MS=6*60*60*1000;
 let idleEnding=false;
 function idleExpired(){const n=Number(localStorage.getItem(KF_IDLE_KEY));return !n||Date.now()-n>=KF_IDLE_MS;}
-async function endIdleSession(){if(idleEnding)return;idleEnding=true;localStorage.removeItem(KF_IDLE_KEY);try{await client.auth.signOut({scope:"local"});}finally{location.reload();}}
+async function endIdleSession(){if(idleEnding)return;idleEnding=true;localStorage.removeItem(KF_IDLE_KEY);try{await clearAdminContentCache();}catch(_){}try{await client.auth.signOut({scope:"local"});}finally{location.reload();}}
 function recordActivity(){if(!adminSession)return;if(idleExpired()){void endIdleSession();return;}localStorage.setItem(KF_IDLE_KEY,String(Date.now()));}
 for(const event of ["pointerdown","keydown","wheel","touchstart"])window.addEventListener(event,recordActivity,{passive:true});
 window.addEventListener("message",e=>{if(e.source===currentFrame?.contentWindow&&e.data?.type==="kf-session-activity")recordActivity();});
@@ -264,16 +266,51 @@ $("kfRecoverComposition").onclick=async()=>{
  }catch(e){$("kfRecoverInfo").textContent="Chưa khôi phục: "+e.message;}
 };
 
-async function initializeAdminSnapshot(accessToken){
- let server;
- const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),90000);
+// Cache published content in IndexedDB to save Supabase egress. kf_content_version
+// returns an md5 computed inside Postgres, so an unchanged document is not downloaded again.
+const KF_CONTENT_CACHE_DB="kf-content-cache-v1";
+const KF_ADMIN_CACHE_KEYS=["admin:published/main","admin:published/snapshot"];
+function contentCacheIO(mode,key,record){
+ return new Promise(resolve=>{
+  let open;
+  try{open=indexedDB.open(KF_CONTENT_CACHE_DB,1);}catch(_){resolve(null);return;}
+  open.onupgradeneeded=()=>open.result.createObjectStore("items");
+  open.onerror=()=>resolve(null);
+  open.onsuccess=()=>{
+   const db=open.result;
+   try{
+    const tx=db.transaction("items",mode==="get"?"readonly":"readwrite"),store=tx.objectStore("items");
+    const req=mode==="get"?store.get(key):mode==="put"?store.put(record,key):store.delete(key);
+    tx.oncomplete=()=>{db.close();resolve(mode==="get"?req.result??null:null);};
+    tx.onabort=tx.onerror=()=>{db.close();resolve(null);};
+   }catch(_){db.close();resolve(null);}
+  };
+ });
+}
+// Returns null when the version function is unavailable; callers then download as before.
+async function adminContentVersion(key){
  try{
-  // Bản đệm trên trình duyệt: chỉ tải lại khi máy chủ có phiên bản mới.
-  server=await readCached(extra=>api("admin-read",{key:"published/snapshot",...extra},accessToken),"published/snapshot");
-  if(!server)throw new Error("Không tìm thấy dữ liệu chỉnh sửa.");
- }catch(cacheError){
-  console.warn("Read Studio snapshot through cache",cacheError);
+  const {data,error}=await client.rpc("kf_content_version",{p_key:key}).abortSignal(AbortSignal.timeout(15000));
+  return !error&&typeof data==="string"&&data?data:null;
+ }catch(_){return null;}
+}
+// The version is read before the download, so a concurrent publish only causes one extra download.
+async function adminCachedRead(key,download){
+ const cacheKey="admin:"+key;
+ const [cached,version]=await Promise.all([contentCacheIO("get",cacheKey),adminContentVersion(key)]);
+ if(version&&cached?.version===version&&cached.value!=null)return cached.value;
+ const value=await download();
+ if(version&&value!=null&&value!=="")await contentCacheIO("put",cacheKey,{version,value});
+ return value;
+}
+function clearAdminContentCache(){
+ return Promise.all(KF_ADMIN_CACHE_KEYS.map(key=>contentCacheIO("delete",key)));
+}
+async function initializeAdminSnapshot(accessToken){
+ const server=await adminCachedRead("published/snapshot",async()=>{
+  let server;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),90000);
   try{
    // Snapshot is stored one key per row; the server assembles it for admins only.
    const {data,error}=await client.rpc("kf_read_snapshot").abortSignal(controller.signal);
@@ -282,8 +319,9 @@ async function initializeAdminSnapshot(accessToken){
   }catch(error){
    console.warn("Read Studio snapshot through Data API",error);
    ({value:server}=await api("admin-read",{key:"published/snapshot"},accessToken));
-  }
- }finally{clearTimeout(timeout);}
+  }finally{clearTimeout(timeout);}
+  return server;
+ });
  await recoveryReady;
  const base=server?.format===1?server:{format:1,local:{},indexed:{}};
  const snapshot={...base,local:{...(base.local||{}),...pending.local},indexed:{...(base.indexed||{}),...pending.indexed}};
@@ -825,20 +863,14 @@ async function loadAdminStudio(session){
  say("Đang tải tài liệu…");
  let html;
  try{
-  try{
-   const cached=await readCached(extra=>api("admin-read",{key:"published/main",...extra},session.access_token),"published/main");
-   if(typeof cached?.html==="string"&&cached.html.trim())html=cached.html;
-  }catch(cacheError){console.warn("Read published HTML through cache",cacheError);}
-  if(!html){
+  html=await adminCachedRead("published/main",async()=>{
    // The Data API grants access to published HTML only to verified admins.
    const {data,error}=await client.from("kf_content").select("html:content_value->>html")
     .eq("content_key","published/main").abortSignal(AbortSignal.timeout(25000)).maybeSingle();
-   if(!error&&typeof data?.html==="string"&&data.html.trim())html=data.html;
-   else{
-    const content=await api("admin-read",{key:"published/main"},session.access_token);
-    html=content?.value?.html;
-   }
-  }
+   if(!error&&typeof data?.html==="string"&&data.html.trim())return data.html;
+   const content=await api("admin-read",{key:"published/main"},session.access_token);
+   return content?.value?.html;
+  });
  }catch(error){
   throw new Error("Không tải được tài liệu từ máy chủ. "+error.message);
  }
@@ -1100,6 +1132,7 @@ $("kfImportHtml").onclick=async()=>{
   if(error)throw error;
   const verify=await api("admin-read",{key:"published/main"},adminSession.access_token);
   if(verify.value?.html!==html)throw new Error("Đã gửi dữ liệu nhưng không xác minh được bản nhập. Vui lòng kiểm tra trước khi thử lại.");
+  if(typeof verify.version==="string")await contentCacheIO("put","admin:published/main",{version:verify.version,value:html});
   showContent(html,{readOnly:false,snapshot:editorSnapshot});
   showLessons();
   say("Đã cập nhật HTML trên website.");
@@ -1109,8 +1142,11 @@ $("kfImportHtml").onclick=async()=>{
 $("kfQuickBackup").onclick=async()=>{
  try{
   const snapshot=await readEditor();
-  const current=await api("admin-read",{key:"published/main"},adminSession.access_token);
-  const backup={...snapshot,websiteHTML:current.value?.html||""};
+  const html=await adminCachedRead("published/main",async()=>{
+   const current=await api("admin-read",{key:"published/main"},adminSession.access_token);
+   return current.value?.html||"";
+  });
+  const backup={...snapshot,websiteHTML:html||""};
   downloadJSON(backup);
  }catch(err){say("Không sao lưu được: "+err.message)}
 };
@@ -1145,6 +1181,7 @@ $("changeAdminPassword").onclick=async()=>{
 $("logout").onclick=async()=>{
  await recoveryReady;
  await recoveryWrite;
+ await clearAdminContentCache();
  localStorage.removeItem(KF_IDLE_KEY);
  adminSettingsMenu.classList.add("hidden");
  if(adminSession){await client.auth.signOut({scope:"local"});adminSession=null;}
@@ -1173,6 +1210,7 @@ async function restoreAdminSession(){
 }
 if(adminMode){
  await restoreAdminSession();
+ document.documentElement.classList.remove("kf-restoring");
  client.auth.onAuthStateChange((event,session)=>{
   if((event==="INITIAL_SESSION"||event==="SIGNED_IN")&&session&&!currentFrame&&!loginInProgress)
    setTimeout(()=>void restoreAdminSession(),0);

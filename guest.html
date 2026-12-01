@@ -1,8 +1,11 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kim Flora · Cổng học viên</title>
+<script>(function(){try{if(sessionStorage.getItem("kf_guest_session_v2")||localStorage.getItem("kf_guest_session_v2")){var d=document.documentElement;d.classList.add("kf-restoring");setTimeout(function(){d.classList.remove("kf-restoring")},30000)}}catch(e){}})();</script>
+<style>html.kf-restoring #loginPanel{display:none!important}html:not(.kf-restoring) #restoreNotice{display:none}#restoreNotice{max-width:30rem;margin-inline:auto;text-align:center}</style>
 <script>(function(){var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));if(q.get("admin")==="1"||(h.get("type")==="recovery"&&!q.get("member"))){q.delete("admin");var r=q.toString();location.replace("admin.html"+(r?"?"+r:"")+location.hash);}})();</script>
 <link rel="stylesheet" href="./portal.css?v=member-1"></head>
 <body><main class="wrap"><header class="site-header"><h1 class="portal-brand" aria-label="Kim Flora Studio"><span class="portal-flower" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="portal-wordmark">Kim <em>Flora</em></span><span class="portal-signature">Studio<small>Màu sắc nở hoa</small></span></h1><nav><a class="portal-link" href="./admin.html">Cổng quản trị</a></nav></header>
+<section class="card" id="restoreNotice" role="status"><p>Đang mở lại phiên làm việc…</p></section>
 <section class="card" id="loginPanel" aria-labelledby="loginTitle"><h2 id="loginTitle">Đăng nhập học viên</h2>
 <p id="loginInfo">Đăng nhập bằng email để xem tài liệu và quản lý gói thành viên.</p>
 <div class="member-tabs" role="tablist"><button type="button" role="tab" id="tabMember" aria-selected="true">Thành viên</button><button type="button" role="tab" id="tabGuest" aria-selected="false">Mã học viên cũ</button></div>
@@ -41,7 +44,7 @@ $("loginTitle").textContent="Đăng nhập thành viên";
 const guestSessionKey="kf_guest_session_v2";
 const guestDeviceKey="kf_guest_browser_token_v1";
 let guestSession=null;
-try{guestSession=sessionStorage.getItem(guestSessionKey);}catch(_){}
+try{guestSession=sessionStorage.getItem(guestSessionKey)||localStorage.getItem(guestSessionKey);}catch(_){}
 function guestDevice(){
  const saved=localStorage.getItem(guestDeviceKey);
  if(saved&&/^[a-f0-9]{64}$/.test(saved))return saved;
@@ -53,7 +56,43 @@ function guestDevice(){
 function forgetGuestSession(clearCache=false){
  guestSession=null;
  try{sessionStorage.removeItem(guestSessionKey);}catch(_){}
- if(clearCache)void clearContentCache();
+ try{localStorage.removeItem(guestSessionKey);}catch(_){}
+}
+// Cache published content in IndexedDB to save Supabase egress. The server only
+// returns the full document when its version differs from the cached one.
+const KF_CONTENT_CACHE_DB="kf-content-cache-v1";
+const KF_CONTENT_KEYS=["published/main","published/snapshot"];
+function contentCacheIO(mode,key,record){
+ return new Promise(resolve=>{
+  let open;
+  try{open=indexedDB.open(KF_CONTENT_CACHE_DB,1);}catch(_){resolve(null);return;}
+  open.onupgradeneeded=()=>open.result.createObjectStore("items");
+  open.onerror=()=>resolve(null);
+  open.onsuccess=()=>{
+   const db=open.result;
+   try{
+    const tx=db.transaction("items",mode==="get"?"readonly":"readwrite"),store=tx.objectStore("items");
+    const req=mode==="get"?store.get(key):mode==="put"?store.put(record,key):store.delete(key);
+    tx.oncomplete=()=>{db.close();resolve(mode==="get"?req.result??null:null);};
+    tx.onabort=tx.onerror=()=>{db.close();resolve(null);};
+   }catch(_){db.close();resolve(null);}
+  };
+ });
+}
+// fetcher(have) must return the API response: {value,version} or {unchanged:true,version}.
+async function cachedRead(cacheKey,fetcher){
+ const cached=await contentCacheIO("get",cacheKey);
+ const have=typeof cached?.version==="string"?cached.version:undefined;
+ let result=await fetcher(have);
+ if(result?.unchanged){
+  if(cached&&result.version===cached.version)return {value:cached.value,version:cached.version};
+  result=await fetcher(undefined);
+ }
+ if(typeof result?.version==="string")await contentCacheIO("put",cacheKey,{version:result.version,value:result.value??null});
+ return result;
+}
+function clearContentCache(){
+ return Promise.all(KF_CONTENT_KEYS.map(key=>contentCacheIO("delete","public:"+key)));
 }
 let adminSession=null,currentFrame=null,visibleText="",editorSnapshot=null,guestSnapshot=null;
 const say=t=>$("message").textContent=t;
@@ -333,6 +372,7 @@ $("guestLogin").onsubmit=async e=>{
   const result=await api("login",{name:$("guestName").value,password:$("guestPassword").value,device});
   guestSession=result.session;
   try{sessionStorage.setItem(guestSessionKey,guestSession);}catch(_){}
+  try{localStorage.setItem(guestSessionKey,guestSession);}catch(_){}
   $("guestPassword").value="";
   await loadGuestContent();say("");
  }catch(err){forgetGuestSession();say(err.message);}
@@ -341,8 +381,8 @@ $("guestLogin").onsubmit=async e=>{
 async function loadGuestContent(){
  const access={session:guestSession,device:guestDevice()};
  const [main,snapshot]=await Promise.all([
-  readCached(extra=>api("guest-read",{...access,key:"published/main",...extra}),"published/main"),
-  readCached(extra=>api("guest-read",{...access,key:"published/snapshot",...extra}),"published/snapshot")
+  cachedRead("public:published/main",have=>api("guest-read",{...access,key:"published/main",have})),
+  cachedRead("public:published/snapshot",have=>api("guest-read",{...access,key:"published/snapshot",have}))
  ]);
  showContent(main?.html||"",{readOnly:true,snapshot});
 }
@@ -354,7 +394,7 @@ async function checkGuestSession(){
  try{await api("guest-status",{session,device:guestDevice()});}
  catch(error){
   if(guestSession===session&&error.status===401){
-   forgetGuestSession(true);
+   forgetGuestSession();void clearContentCache();
    $("viewer").replaceChildren();
    currentFrame=null;
    $("contentPanel").classList.add("hidden");
@@ -469,7 +509,7 @@ $("changeAdminPassword").onclick=async()=>{
  }catch(e){say("Chưa đổi được mật khẩu: "+e.message);}
 };
 $("logout").onclick=async()=>{
- if(guestSession){try{await api("guest-logout",{session:guestSession,device:guestDevice()});}catch(_){}forgetGuestSession(true);}
+ if(guestSession){try{await api("guest-logout",{session:guestSession,device:guestDevice()});}catch(_){}forgetGuestSession();void clearContentCache();}
  if(adminSession){await client.auth.signOut();adminSession=null;}
  if(memberSession){try{await memberClient.auth.signOut();}catch(_){}memberSession=null;}
  location.replace(location.pathname);
@@ -503,260 +543,10 @@ async function restoreAdminSession(){
 if(!adminMode&&guestSession){
  guestSubmit.disabled=true;
  void loadGuestContent().then(()=>say("")).catch(err=>{
-  forgetGuestSession(err.status===401);
-  say(err.status===401?"Phiên truy cập đã hết hạn. Vui lòng đăng nhập lại.":err.message);
- }).finally(()=>{guestSubmit.disabled=false;});
-}
-
-// ===== Thành viên trả phí =====
-let memberSession=null,memberState=null,memberPollTimer=null,memberPollUntil=0,memberUser=null;
-const vnd=n=>new Intl.NumberFormat("vi-VN").format(n)+" đ";
-const memberDate=new Intl.DateTimeFormat("vi-VN",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Asia/Ho_Chi_Minh"});
-const memberPageUrl=new URL("guest.html",location.href).href;
-const memberForms=["memberLogin","memberSignup","memberRecovery"];
-function showLoginMode(mode){
- const member=mode==="member";
- $("tabMember").setAttribute("aria-selected",String(member));
- $("tabGuest").setAttribute("aria-selected",String(!member));
- for(const id of memberForms)$(id).classList.toggle("hidden",!member||id!=="memberLogin");
- $("guestLogin").classList.toggle("hidden",member);
- $("loginTitle").textContent=member?"Đăng nhập thành viên":"Đăng nhập học viên";
- $("loginInfo").textContent=member?"Đăng nhập bằng email để xem tài liệu và quản lý gói thành viên.":"Nhập tên học viên và mật khẩu do Kim Flora cấp. Sau lần đăng nhập đầu tiên, hãy dùng lại cùng trình duyệt.";
- say("");
-}
-function showMemberForm(id,title,info){
- for(const f of memberForms)$(f).classList.toggle("hidden",f!==id);
- $("guestLogin").classList.add("hidden");
- if(title)$("loginTitle").textContent=title;
- if(info)$("loginInfo").textContent=info;
-}
-$("tabMember").onclick=()=>showLoginMode("member");
-$("tabGuest").onclick=()=>showLoginMode("guest");
-$("showSignup").onclick=()=>{showMemberForm("memberSignup","Tạo tài khoản thành viên","Đăng ký bằng email, sau đó chọn gói để mở toàn bộ tài liệu.");say("");};
-$("backToLogin").onclick=()=>showLoginMode("member");
-function memberError(e){
- const m=String(e?.message||e||"");
- if(/invalid login credentials/i.test(m))return "Email hoặc mật khẩu không đúng.";
- if(/email not confirmed/i.test(m))return "Email chưa được xác nhận. Hãy mở thư xác nhận (kiểm tra cả mục Spam) hoặc liên hệ Kim Flora.";
- if(/already registered|already exists/i.test(m))return "Email này đã có tài khoản. Hãy đăng nhập hoặc dùng Quên mật khẩu.";
- if(/rate limit|too many/i.test(m))return "Thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.";
- if(/password should be|weak password/i.test(m))return "Mật khẩu quá yếu. Hãy dùng ít nhất 8 ký tự, có chữ và số.";
- if(/Gói chưa mở bán|Chưa cấu hình/i.test(m))return "Kim Flora đang cập nhật bảng giá. Vui lòng quay lại sau.";
- return m||"Có lỗi xảy ra. Vui lòng thử lại.";
-}
-async function memberApi(action,body={}){
- const {data:{session}}=await memberClient.auth.getSession();
- if(!session){const e=new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");e.status=401;throw e;}
- return api(action,{...body,device:guestDevice()},session.access_token);
-}
-async function refreshMember(){
- const {data,error}=await memberClient.rpc("kf_member_status");
- if(error)throw error;
- memberState=data;renderMember();
- return data;
-}
-function renderMember(){
- const st=memberState||{};
- const exp=st.expires_at?new Date(st.expires_at):null;
- const email=memberUser?.email||"";
- $("memberSummary").textContent=st.active
-  ?email+" · Gói còn hạn đến "+memberDate.format(exp)+"."
-  :email+(exp?" · Gói đã hết hạn ngày "+memberDate.format(exp)+". Gia hạn để tiếp tục xem tài liệu.":" · Tài khoản chưa có gói. Thanh toán để mở toàn bộ tài liệu.");
- const plan=st.plan,ready=!!(plan&&plan.price_vnd&&st.bank);
- $("planName").textContent=plan?.name||"Gói 1 năm";
- $("planPrice").textContent=ready?vnd(plan.price_vnd)+" / "+plan.duration_days+" ngày":"Kim Flora đang cập nhật bảng giá. Vui lòng quay lại sau.";
- $("memberCheckout").disabled=!ready;
- $("memberCheckout").textContent=st.active?"Gia hạn thêm 1 năm":"Thanh toán gói 1 năm";
- $("memberOpenLessons").classList.toggle("hidden",!st.active);
- const order=st.order;
- $("payBox").classList.toggle("hidden",!(order&&st.bank));
- if(order&&st.bank){
-  const q=new URLSearchParams({acc:st.bank.account_number,bank:st.bank.bank_code,amount:String(order.amount_vnd),des:order.code,template:"compact"});
-  const src="https://qr.sepay.vn/img?"+q;
-  if($("payQr").getAttribute("src")!==src)$("payQr").src=src;
-  $("payBank").textContent=st.bank.bank_code;
-  $("payAccount").textContent=st.bank.account_number;
-  $("payName").textContent=st.bank.account_name||"";
-  $("payAmount").textContent=vnd(order.amount_vnd);
-  $("payCode").textContent=order.code;
-  startMemberPoll();
- }else stopMemberPoll();
-}
-document.querySelectorAll(".copy-button").forEach(b=>b.onclick=async()=>{
- const text=$(b.dataset.copy).textContent;
- try{await navigator.clipboard.writeText(text);b.textContent="Đã chép";setTimeout(()=>b.textContent="Chép",1500);}catch(_){}
-});
-function stopMemberPoll(){clearInterval(memberPollTimer);memberPollTimer=null;}
-function startMemberPoll(){
- memberPollUntil=Date.now()+30*60*1000;
- if(memberPollTimer)return;
- memberPollTimer=setInterval(async()=>{
-  if(Date.now()>memberPollUntil||$("memberPanel").classList.contains("hidden")){stopMemberPoll();return;}
-  const before=memberState?.expires_at||"";
-  try{
-   await refreshMember();
-   if((memberState?.expires_at||"")!==before&&memberState?.active){
-    stopMemberPoll();
-    $("payBox").classList.add("hidden");
-    say("Đã nhận thanh toán. Gói của bạn còn hạn đến "+memberDate.format(new Date(memberState.expires_at))+".");
-   }
-  }catch(_){}
- },5000);
-}
-function showMemberPanel(){
- $("loginPanel").classList.add("hidden");
- $("contentPanel").classList.add("hidden");
- $("memberPanel").classList.remove("hidden");
- window.scrollTo({top:0,behavior:"instant"});
- renderMember();
-}
-function closeMemberContent(){
- $("viewer").replaceChildren();currentFrame=null;
- $("contentPanel").classList.add("hidden");
-}
-async function loadMemberContent(){
- say("Đang tải tài liệu…");
- try{
-  const [main,snapshot]=await Promise.all([
-   readCached(extra=>memberApi("member-read",{key:"published/main",...extra}),"published/main"),
-   readCached(extra=>memberApi("member-read",{key:"published/snapshot",...extra}),"published/snapshot")
-  ]);
-  $("memberPanel").classList.add("hidden");
-  showContent(main?.html||"",{readOnly:true,snapshot});
-  $("openMemberAccount").classList.remove("hidden");
-  say("");
- }catch(e){
-  if(e.status===401){await memberSignOut(e.message);return;}
-  if(e.status===402){await refreshMember().catch(()=>{});showMemberPanel();say(e.message);return;}
-  showMemberPanel();say(e.message);
- }
-}
-async function enterMember(session){
- memberSession=session;memberUser=session.user;
- try{await refreshMember();}catch(e){say(memberError(e));showMemberPanel();return;}
- if(memberState.active)await loadMemberContent();
- else showMemberPanel();
-}
-async function memberSignOut(message){
- stopMemberPoll();
- try{await memberClient.auth.signOut();}catch(_){}
- void clearContentCache();
- memberSession=null;memberUser=null;memberState=null;
- closeMemberContent();
- $("memberPanel").classList.add("hidden");
- $("openMemberAccount").classList.add("hidden");
- $("loginPanel").classList.remove("hidden");
- showLoginMode("member");
- if(message)say(message);
-}
-$("memberLogin").onsubmit=async e=>{
- e.preventDefault();
- const button=e.submitter||$("memberLogin").querySelector("button[type=submit]");
- if(button.disabled)return;button.disabled=true;say("Đang đăng nhập…");
- try{
-  const {data,error}=await memberClient.auth.signInWithPassword({email:$("memberEmail").value.trim(),password:$("memberPassword").value});
-  if(error)throw error;
-  $("memberPassword").value="";
-  await enterMember(data.session);
- }catch(err){say(memberError(err));}
- finally{button.disabled=false;}
-};
-$("memberSignup").onsubmit=async e=>{
- e.preventDefault();
- const password=$("signupPassword").value;
- if(password.length<8)return say("Mật khẩu cần ít nhất 8 ký tự.");
- if(password!==$("signupConfirm").value)return say("Hai mật khẩu chưa trùng nhau.");
- const button=$("memberSignup").querySelector("button[type=submit]");
- if(button.disabled)return;button.disabled=true;say("Đang tạo tài khoản…");
- try{
-  const email=$("signupEmail").value.trim();
-  await api("member-signup",{email,password});
-  const {data,error}=await memberClient.auth.signInWithPassword({email,password});
-  $("memberSignup").reset();
-  if(error){showLoginMode("member");$("memberEmail").value=email;say("Đã tạo tài khoản. Hãy đăng nhập.");return;}
-  await enterMember(data.session);
- }catch(err){say(memberError(err));}
- finally{button.disabled=false;}
-};
-$("forgotMemberPassword").onclick=async()=>{
- const email=$("memberEmail").value.trim();
- if(!email)return say("Nhập email của bạn trước, rồi bấm Quên mật khẩu.");
- try{
-  const {error}=await memberClient.auth.resetPasswordForEmail(email,{redirectTo:memberPageUrl+"?member=recovery"});
-  if(error)throw error;
-  say("Nếu email đã đăng ký, bạn sẽ nhận thư đặt lại mật khẩu. Kiểm tra cả mục Spam.");
- }catch(err){say(memberError(err));}
-};
-let memberRecovering=new URLSearchParams(location.search).get("member")==="recovery";
-memberClient.auth.onAuthStateChange((event,session)=>{
- if(event==="PASSWORD_RECOVERY"){memberRecovering=true;$("loginPanel").classList.remove("hidden");showMemberForm("memberRecovery","Đặt mật khẩu mới","Nhập mật khẩu mới cho tài khoản thành viên.");}
- if(event==="TOKEN_REFRESHED"&&session)memberSession=session;
-});
-$("memberRecovery").onsubmit=async e=>{
- e.preventDefault();
- const password=$("memberNewPassword").value;
- if(password.length<8)return say("Mật khẩu cần ít nhất 8 ký tự.");
- if(password!==$("memberNewConfirm").value)return say("Hai mật khẩu chưa trùng nhau.");
- try{
-  const {data:{session}}=await memberClient.auth.getSession();
-  if(!session)throw new Error("Liên kết đã hết hạn. Hãy yêu cầu thư đặt lại mật khẩu mới.");
-  const {error}=await memberClient.auth.updateUser({password});
-  if(error)throw error;
-  memberRecovering=false;
-  history.replaceState(null,"",location.pathname);
-  say("Đã lưu mật khẩu mới.");
-  await enterMember(session);
- }catch(err){say(memberError(err));}
-};
-$("memberCheckout").onclick=async()=>{
- const b=$("memberCheckout");if(b.disabled)return;b.disabled=true;
- try{
-  const {data,error}=await memberClient.rpc("kf_member_checkout",{p_plan:"nam"});
-  if(error)throw error;
-  memberState=data;renderMember();
-  $("payBox").scrollIntoView({behavior:"smooth",block:"start"});
-  say("");
- }catch(err){say(memberError(err));}
- finally{b.disabled=!(memberState?.plan?.price_vnd&&memberState?.bank);}
-};
-$("memberOpenLessons").onclick=()=>void loadMemberContent();
-$("openMemberAccount").onclick=async()=>{
- closeMemberContent();showMemberPanel();
- try{await refreshMember();}catch(e){say(memberError(e));}
-};
-$("memberLogout").onclick=()=>void memberSignOut("");
-$("memberChangePasswordButton").onclick=async()=>{
- const password=$("memberChangePassword").value;
- if(password.length<8)return say("Mật khẩu mới cần ít nhất 8 ký tự.");
- try{
-  const {error}=await memberClient.auth.updateUser({password});
-  if(error)throw error;
-  $("memberChangePassword").value="";
-  say("Đã đổi mật khẩu.");
- }catch(err){say(memberError(err));}
-};
-let checkingMember=false;
-async function checkMemberAccess(){
- if(!memberSession||!currentFrame||checkingMember)return;
- checkingMember=true;
- try{await memberApi("member-status");}
- catch(e){
-  if(e.status===401)await memberSignOut(e.message);
-  else if(e.status===402||e.status===409){
-   closeMemberContent();
-   if(e.status===402)await refreshMember().catch(()=>{});
-   showMemberPanel();say(e.message);
-  }
- }finally{checkingMember=false;}
-}
-setInterval(checkMemberAccess,30000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void checkMemberAccess();});
-if(!adminMode&&!guestSession){
- const {data:{session}}=await memberClient.auth.getSession();
- const q=new URLSearchParams(location.search);
- if(session&&(memberRecovering||q.get("member")==="recovery"))showMemberForm("memberRecovery","Đặt mật khẩu mới","Nhập mật khẩu mới cho tài khoản thành viên.");
- else if(session){if(q.get("member"))history.replaceState(null,"",location.pathname);await enterMember(session);}
-}
+  if(err.status===401){forgetGuestSession();void clearContentCache();say("Phiên truy cập đã hết hạn. Vui lòng đăng nhập lại.");}
+  else say("Không tải được tài liệu: "+err.message+" Phiên đăng nhập vẫn được giữ, vui lòng tải lại trang.");
+ }).finally(()=>{guestSubmit.disabled=false;document.documentElement.classList.remove("kf-restoring");});
+}else document.documentElement.classList.remove("kf-restoring");
 if(adminMode){
  await restoreAdminSession();
  client.auth.onAuthStateChange((event,session)=>{
