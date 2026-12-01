@@ -30,6 +30,7 @@ import {captureLocalSnapshot,downloadSnapshotFile} from "./supabase/kim-flora-sy
 import {colorCurriculumScript, applyPaletteToneFilter, paletteToneFilterScript, savedPaletteLibraryScript} from "./color-curriculum.js?v=palette-library-2";
 import {colorReadingScript} from "./color-reading.js?v=reading-2";
 import {colorDesignScript} from "./color-design.js?v=design-2";
+import {readCached,clearContentCache} from "./kf-content-cache.js?v=1";
 const url="https://kqoyujqlkanwpdedqljr.supabase.co";
 const key="sb_publishable_jgSqB-1vyxcnojsbKJ3Tmg_8PsoZrvX";
 const client=createClient(url,key,{auth:{detectSessionInUrl:false}});
@@ -52,7 +53,7 @@ function guestDevice(){
  localStorage.setItem(guestDeviceKey,device);
  return device;
 }
-function forgetGuestSession(){
+function forgetGuestSession(clearCache=false){
  guestSession=null;
  try{sessionStorage.removeItem(guestSessionKey);}catch(_){}
  try{localStorage.removeItem(guestSessionKey);}catch(_){}
@@ -234,7 +235,7 @@ $("kfRecoverComposition").onclick=async()=>{
 };
 
 async function initializeAdminSnapshot(accessToken){
- const {value:server}=await api("admin-read",{key:"published/snapshot"},accessToken);
+ const server=await readCached(extra=>api("admin-read",{key:"published/snapshot",...extra},accessToken),"published/snapshot");
  const base=server?.format===1?server:{format:1,local:{},indexed:{}};
  // The original Studio and the admin portal share the same GitHub Pages origin.
  // Preserve every server-side edit and import only missing local composition edits.
@@ -383,7 +384,7 @@ async function loadGuestContent(){
   cachedRead("public:published/main",have=>api("guest-read",{...access,key:"published/main",have})),
   cachedRead("public:published/snapshot",have=>api("guest-read",{...access,key:"published/snapshot",have}))
  ]);
- showContent(main.value?.html||"",{readOnly:true,snapshot:snapshot.value});
+ showContent(main?.html||"",{readOnly:true,snapshot});
 }
 let checkingGuest=false;
 async function checkGuestSession(){
@@ -416,11 +417,11 @@ $("adminLogin").onsubmit=async e=>{
   adminSession=data.session;
   $("adminPassword").value="";
   const [result,snapshot]=await Promise.all([
-   api("admin-read",{key:"published/main"},data.session.access_token),
+   readCached(extra=>api("admin-read",{key:"published/main",...extra},data.session.access_token),"published/main"),
    initializeAdminSnapshot(data.session.access_token)
   ]);
   editorSnapshot=snapshot;
-  showContent(result.value?.html||"",{readOnly:false,snapshot:editorSnapshot});
+  showContent(result?.html||"",{readOnly:false,snapshot:editorSnapshot});
   $("openAccountSettings").classList.remove("hidden");
   $("kfQuickBackup").classList.remove("hidden");
   say("");void flushPending();
@@ -526,11 +527,11 @@ async function restoreAdminSession(){
   adminSession=session;
   if(currentFrame){$("loginPanel").classList.add("hidden");$("contentPanel").classList.remove("hidden");return;}
   const [content,snapshot]=await Promise.all([
-   api("admin-read",{key:"published/main"},session.access_token),
+   readCached(extra=>api("admin-read",{key:"published/main",...extra},session.access_token),"published/main"),
    initializeAdminSnapshot(session.access_token)
   ]);
   editorSnapshot=snapshot;
-  showContent(content.value?.html||"",{readOnly:false,snapshot:editorSnapshot});
+  showContent(content?.html||"",{readOnly:false,snapshot:editorSnapshot});
   $("openAccountSettings").classList.remove("hidden");
   say("");
   

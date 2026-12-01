@@ -17,6 +17,7 @@ Hướng dẫn cho Claude khi làm việc với repo này. Trả lời người 
 - Các trang bài học (id): `colorKnowledgePage`, `visualColorKnowledgePage`, `principlesKnowledgePage`, `flowerLibraryPage`, `careKnowledgePage`, `compositionKnowledgePage`, `fruitTrayKnowledgePage`, `deliveryKnowledgePage`, `displayKnowledgePage`, `mediaKnowledgePage`, `chatgptKnowledgePage`.
 - Tab công cụ (`switchMainTab(...)`): age-palette, pantone, map (bản đồ màu, dữ liệu `colorMapData`), reading, roles, framework, principles, calculator, guide.
 - Trang quản trị tự đồng bộ chỉnh sửa lên máy chủ qua RPC `kf_patch_snapshot`. Không phá cơ chế này.
+- **Giảm egress (gói miễn phí 5 GB/tháng):** `guest.html` và `admin.html` đọc nội dung qua `kf-content-cache.js` (bộ nhớ đệm IndexedDB). Edge function `kf-guest-access` nhận `lite:true` + `have:<phiên bản>` và trả `{unchanged:true}` nếu không đổi; ảnh nhúng ≥2 KB được thay bằng `kfimg:<md5>` và tải riêng qua `images:[...]`. Phía máy chủ: `kf_service_read_lite`, `kf_service_read_images`, bảng `kf_modular.lite_cache`, `kf_modular.image_blobs` — tự dựng lại khi `published/main` hoặc snapshot đổi, không cần làm gì thêm. Không gỡ cơ chế này; khi chạy thử, hạn chế tải đi tải lại toàn bộ nội dung từ máy chủ.
 
 ## Quy trình sửa nội dung trang web
 
