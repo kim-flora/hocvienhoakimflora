@@ -117,7 +117,7 @@ function installColorReadingLesson() {
 #tab-reading .kfr *{box-sizing:border-box}
 #tab-reading .kfr-editbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:9px}
 #tab-reading .kfr-editbar button,#tab-reading .kfr-edit button{font:inherit;font-weight:700;padding:6px 12px;border-radius:8px;border:1px solid #c7c2ec;background:#fff;color:#31276c;cursor:pointer}
-#tab-reading .kfr-edit button[type=submit]{background:#4338ca;color:#fff}
+#tab-reading .kfr-edit button[data-save]{background:#4338ca;color:#fff}
 #tab-reading .kfr-edit{width:min(690px,95vw);max-height:85vh;overflow:auto;border:1px solid #dcd7ef;border-radius:14px;background:#fff;color:#1f2433;padding:17px;box-shadow:0 14px 48px #16123c38;font:15px/1.45 system-ui,sans-serif}
 #tab-reading .kfr-edit::backdrop{background:#16123c75}
 #tab-reading .kfr-edit h3{margin:0 0 8px}
@@ -343,8 +343,8 @@ function installColorReadingLesson() {
     const dialog=document.createElement("dialog");
     dialog.className="kfr-edit";
     dialog.setAttribute("aria-labelledby","kfr-editor-heading");
-    dialog.innerHTML=`<h3 id="kfr-editor-heading">Chỉnh sửa nội dung</h3><p>Sửa theo từng phần; có thể đổi mục rồi bấm Lưu một lần.</p><form><label for="kfr-edit-part">Phần bài học</label><select id="kfr-edit-part"></select><div data-inputs></div><p role="alert" hidden></p><footer><button type="button" data-cancel>Hủy</button><button type="submit">Lưu</button></footer></form>`;
-    const form=dialog.querySelector("form"), select=dialog.querySelector("select"), inputs=dialog.querySelector("[data-inputs]"), error=dialog.querySelector("[role=alert]"), draft=new Map();
+    dialog.innerHTML=`<h3 id="kfr-editor-heading">Chỉnh sửa nội dung</h3><p>Sửa theo từng phần; có thể đổi mục rồi bấm Lưu một lần.</p><div data-editor-body><label for="kfr-edit-part">Phần bài học</label><select id="kfr-edit-part"></select><div data-inputs></div><p role="alert" hidden></p><footer><button type="button" data-cancel>Hủy</button><button type="button" data-save>Lưu</button></footer></div>`;
+    const select=dialog.querySelector("select"), inputs=dialog.querySelector("[data-inputs]"), error=dialog.querySelector("[role=alert]"), draft=new Map();
     groups.forEach((label,name)=>select.add(new Option(label,name)));
     function readInputs(){
       for(const a of inputs.querySelectorAll("textarea")) draft.set(a.dataset.name,a.value.trim());
@@ -368,8 +368,7 @@ function installColorReadingLesson() {
     select.addEventListener("change",()=>{readInputs();showFields();});
     dialog.querySelector("[data-cancel]").addEventListener("click",()=>dialog.close());
     dialog.addEventListener("close",()=>dialog.remove(),{once:true});
-    form.addEventListener("submit",e=>{
-      e.preventDefault();
+    dialog.querySelector("[data-save]").addEventListener("click",()=>{
       readInputs();
       error.hidden=true;
       const changed=[...draft].filter(([name,value])=>value!==values.get(name));
