@@ -22,50 +22,50 @@ function installColorReadingLesson() {
       name: "Độ sáng", ask: "Màu này gần trắng hay gần đen?", scale: ["Sáng", "Trung", "Tối"],
       bar: "linear-gradient(90deg,#fbe3ea,#e5738f 50%,#5a1426)",
       see: "Nheo mắt hoặc chụp ảnh đen trắng: màu nào trông gần trắng là sáng, gần đen là tối.",
-      effect: "Màu sáng nhẹ và nổi ra phía trước; màu tối nặng, lùi vào trong, tạo chiều sâu.",
-      use: "Sáng làm nền hoặc vùng thở · Trung làm khối chính · Tối làm chiều sâu, điểm neo."
+      effect: "Mắt hay nhìn vào chỗ chênh sáng–tối rõ nhất. Trên nền sáng, một mảng tối vẫn có thể nổi lên trước.",
+      use: "Thử đặt mẫu lên nền dự định dùng. Nếu đường viền bị mất, tăng chênh sáng–tối ngay chỗ hai mảng chạm nhau."
     },
     {
-      name: "Sắc ẩn", ask: "Màu này ngả về phía ấm hay phía lạnh?", scale: ["Ánh ấm", "Trung tính", "Ánh lạnh"],
+      name: "Sắc màu & sắc ẩn", ask: "Màu thuộc họ nào, và ấm hay lạnh hơn mẫu bên cạnh?", scale: ["Ánh ấm", "Trung tính", "Ánh lạnh"],
       bar: "linear-gradient(90deg,#f2994a,#e8ddd0 50%,#8a8fd6)",
-      see: "Đặt cạnh tờ giấy trắng: ngả vàng – cam – đỏ là ấm; ngả xanh lam – tím – xám là lạnh.",
-      effect: "Ấm tạo cảm giác gần gũi, nhiều năng lượng; lạnh sạch và tĩnh; trung tính giữ cân bằng.",
-      use: "Lặp lại cùng một sắc ẩn ở hoa, giấy và nơ để cả sản phẩm liền một khối."
+      see: "Gọi tên họ màu trước (hồng, xanh, tím…). Rồi so hai mẫu cùng họ dưới cùng ánh sáng: hồng đào ngả cam nên ấm hơn hồng ngả tím. Xám cũng có thể ngả ấm hoặc lạnh.",
+      effect: "Ấm hay lạnh là nhận xét tương đối. Cảm giác còn đổi theo màu bên cạnh, độ sáng, độ rực và bối cảnh.",
+      use: "Có thể nhắc lại một sắc ẩn để nối các phần, hoặc phối ấm–lạnh có chủ ý. Không cần ép tất cả cùng nhiệt độ."
     },
     {
-      name: "Độ màu", ask: "Màu này tươi rực, dịu nhẹ hay trầm xám?", scale: ["Rực", "Dịu", "Trầm"],
-      bar: "linear-gradient(90deg,#ff2d6f,#e9a6b9 50%,#6e5560)",
-      see: "Rực là màu nguyên, bão hòa cao; dịu là màu đã pha trắng hoặc xám; trầm là màu pha tối và xám.",
-      effect: "Rực hút mắt rất nhanh; dịu dễ chịu, dễ nhìn lâu; trầm tạo chiều sâu và chất nghệ thuật.",
-      use: "Rực dùng ít và gom một chỗ · Dịu dùng diện lớn · Trầm làm neo, điểm sâu."
+      name: "Độ rực", ask: "Màu này tươi rực, dịu nhẹ hay trầm xám?", scale: ["Rực", "Vừa", "Xám dịu"],
+      bar: "linear-gradient(90deg,#eb4a80,#ba7690 50%,#96868c)",
+      see: "So hai mẫu cùng họ có độ sáng gần nhau: mẫu ngả xám hơn thì kém rực hơn. Màu tối vẫn có thể rất rực; màu sáng vẫn có thể dịu.",
+      effect: "Màu rực dễ thu hút trên nền dịu, nhưng độ sáng, vị trí và diện tích cũng quyết định chỗ nào bắt mắt trước.",
+      use: "Nếu nhấn quá chói, thử thu diện tích hoặc đổi sang sắc cùng họ nhưng dịu hơn. Đó là một cách, không phải luật."
     }
   ];
 
   const ROLES = [
-    {role: "Màu chủ", ratio: "45–60%", light: "Sáng hoặc trung", tone: "Theo cảm giác chính", chroma: "Rực vừa hoặc dịu", place: "Gom thành mảng lớn", avoid: "Chọn màu quá yếu, không tạo được khối chính"},
-    {role: "Màu hỗ trợ", ratio: "20–30%", light: "Trung hoặc sáng", tone: "Cùng hoặc gần sắc ẩn màu chủ", chroma: "Dịu", place: "Mảng vừa, chạm vào màu chủ", avoid: "Chia đôi sản phẩm theo tỷ lệ 50/50"},
-    {role: "Màu liên kết", ratio: "10–15%", light: "Nằm giữa hai màu cần nối", tone: "Chứa sắc ẩn của cả hai bên", chroma: "Dịu", place: "Lặp 2–4 nhóm nhỏ ở vùng chuyển", avoid: "Tạo đường ngăn cách cứng"},
+    {role: "Màu chủ", ratio: "45–60%", light: "Có thể sáng hoặc tối", tone: "Theo ý đồ và màu nền", chroma: "Tùy mức thu hút muốn tạo", place: "Gom thành mảng lớn", avoid: "Chọn màu quá yếu, không tạo được khối chính"},
+    {role: "Màu hỗ trợ", ratio: "20–30%", light: "Đủ tách với màu chủ", tone: "Có thể gần hoặc đối lập có chủ ý", chroma: "Dịu", place: "Mảng vừa, chạm vào màu chủ", avoid: "Hai mảng tranh vai khi bạn muốn một màu nổi nhất"},
+    {role: "Màu liên kết", ratio: "10–15%", light: "Nằm giữa hai màu cần nối", tone: "Nhắc lại một sắc, hoặc làm khoảng nghỉ trung tính", chroma: "Dịu", place: "Lặp 2–4 nhóm nhỏ ở vùng chuyển", avoid: "Tạo đường ngăn cách cứng"},
     {role: "Màu nhấn", ratio: "3–8%", light: "Khác rõ màu chủ", tone: "Có thể đối lập có chủ đích", chroma: "Rực hoặc trầm", place: "Gom gần vùng nhìn chính", avoid: "Rải đều quanh sản phẩm"}
   ];
   const WRAP = [
-    {role: "Giấy chính", ratio: "65–75% phần giấy", light: "Khác độ sáng với hoa", tone: "Cùng sắc ẩn hoặc trung tính", chroma: "Dịu", place: "Làm nền cho khối hoa", avoid: "Trùng cả màu và độ sáng với hoa"},
-    {role: "Nơ chính", ratio: "70–80% phần nơ", light: "Trung hoặc tối", tone: "Nhắc lại màu sâu trong hoa", chroma: "Trầm hoặc dịu", place: "Neo ở tay bó hoặc thân sản phẩm", avoid: "Nơ quá lớn và rực hơn hoa"}
+    {role: "Giấy chính", ratio: "Tùy diện tích giấy nhìn thấy", light: "Khác độ sáng với hoa", tone: "Cùng sắc ẩn hoặc trung tính", chroma: "Dịu", place: "Làm nền cho khối hoa", avoid: "Trùng cả màu và độ sáng với hoa"},
+    {role: "Nơ chính", ratio: "Tùy độ rộng, chất và vị trí", light: "Trung hoặc tối", tone: "Nhắc lại màu sâu trong hoa", chroma: "Trầm hoặc dịu", place: "Neo ở tay bó hoặc thân sản phẩm", avoid: "Nơ quá lớn và rực hơn hoa"}
   ];
 
   // Lỗi thường gặp: Dấu hiệu | Nguyên nhân | Xử lý.
   const MISTAKES = [
-    {sign: "Sản phẩm bị chói dù tổng thể rất sáng.", myth: "Màu sáng luôn là màu dịu", cause: "Màu sáng vẫn có thể rất rực nếu độ bão hòa cao, ví dụ vàng chanh: sáng nhưng rực.", check: "Nheo mắt nhìn: nếu màu vẫn bật mạnh, đó là màu rực.", fix: "Giảm diện tích màu rực hoặc thêm trắng, kem, xám để hạ độ chói."},
-    {sign: "Một điểm tối tranh vai chính với cả khối hoa.", myth: "Màu tối luôn là màu trầm", cause: "Màu tối vẫn có thể đậm sắc và rất mạnh, ví dụ đỏ ngọc, xanh cô-ban.", check: "Đặt cạnh một màu trung tính để xem mức bật màu.", fix: "Giảm tỷ lệ xuống 5–15% hoặc chuyển sang sắc dịu hơn."},
-    {sign: "Hai mảng màu đứng tách nhau, trông lệch hoặc đục.", myth: "Cùng họ màu thì chắc chắn hợp", cause: "Cùng họ nhưng khác sắc ẩn, ví dụ hồng đào (ánh ấm) đặt cạnh hồng tím (ánh lạnh).", check: "So màu dưới ánh sáng trắng, nhìn phần ngả ẩn của từng màu.", fix: "Thêm màu liên kết chứa cả hai sắc ẩn, như hồng phấn hoặc kem."},
-    {sign: "Nhìn vào không biết điểm chính ở đâu, rối mắt.", myth: "Càng nhiều màu càng nghệ thuật", cause: "Rải nhiều màu ngang nhau; cái đẹp đến từ quan hệ màu, tỷ lệ và vị trí, không phải số lượng màu.", check: "Đếm số mảng màu lớn, không đếm số loại hoa.", fix: "Giữ 1 màu chủ, 1 hỗ trợ, 1 liên kết và 1 nhấn, ví dụ chỉ 3 màu: xanh cô-ban + cam + kem."}
+    {sign: "Sản phẩm bị chói dù tổng thể rất sáng.", myth: "Màu sáng luôn là màu dịu", cause: "Màu sáng vẫn có thể rất rực nếu độ bão hòa cao, ví dụ vàng chanh: sáng nhưng rực.", check: "Dùng ảnh đen trắng để xem độ sáng. Muốn so độ rực, quay lại ảnh màu hoặc vật thật và so với mẫu cùng họ, gần độ sáng.", fix: "Thu diện tích, gom về một cụm hoặc thay bằng mẫu cùng họ dịu hơn. Thử cạnh nền thật vì thêm nền trắng không phải lúc nào cũng bớt chói."},
+    {sign: "Một điểm tối tranh vai chính với cả khối hoa.", myth: "Màu tối luôn là màu trầm", cause: "Màu tối vẫn có thể đậm sắc và rất mạnh, ví dụ đỏ ngọc, xanh cô-ban.", check: "Đặt cạnh một màu trung tính để xem mức bật màu.", fix: "Thu mảng đó từng chút hoặc đổi sang màu gần độ sáng của nền hơn; lùi lại xem điểm chính đã rõ chưa."},
+    {sign: "Hai mảng màu đứng tách nhau, trông lệch hoặc đục.", myth: "Cùng họ màu thì chắc chắn hợp", cause: "Cùng họ nhưng khác sắc ẩn, ví dụ hồng đào (ánh ấm) đặt cạnh hồng tím (ánh lạnh).", check: "So màu dưới ánh sáng trắng, nhìn phần ngả ẩn của từng màu.", fix: "Thử thêm khoảng kem trung tính, hoặc dùng một màu làm chủ và giữ màu còn lại ở tỷ lệ nhỏ. Cặp ấm–lạnh không tự động sai."},
+    {sign: "Nhìn vào không biết điểm chính ở đâu, rối mắt.", myth: "Càng nhiều màu càng nghệ thuật", cause: "Rải nhiều màu ngang nhau; cái đẹp đến từ quan hệ màu, tỷ lệ và vị trí, không phải số lượng màu.", check: "Đếm số mảng màu lớn, không đếm số loại hoa.", fix: "Chọn lại thứ bậc. Ví dụ ba màu: kem làm nền, cô-ban làm mảng chính, cam nhấn; không bắt buộc có màu liên kết riêng."}
   ];
 
   const CHECKLIST = [
-    "Có một màu chủ rõ ràng, chiếm khoảng một nửa sản phẩm.",
-    "Màu nhấn không quá 8% và được gom về gần điểm nhìn chính.",
-    "Sắc ẩn (ấm/lạnh) được lặp lại giữa hoa, giấy và nơ.",
+    "Nhìn từ khoảng cách thường dùng, nhận ra màu nào là chủ hoặc vì sao cần hai mảng ngang nhau.",
+    "Điểm nhấn dẫn mắt tới đúng chỗ; nếu nhiều điểm tranh nhau, giảm bớt diện tích hoặc bớt độ rực.",
+    "Phối ấm–lạnh có chủ đích: biết màu nào nối các phần và màu nào tạo tương phản.",
     "Giấy khác độ sáng với hoa để khối hoa không bị chìm.",
-    "Nheo mắt nhìn tổng thể vẫn thấy ngay điểm chính, không bị chói."
+    "Xem bằng mắt và ảnh đen trắng để tách lỗi độ rực khỏi lỗi sáng–tối; kiểm lại mẫu thật dưới đèn nơi sử dụng."
   ];
 
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"})[c]);
@@ -73,9 +73,59 @@ function installColorReadingLesson() {
   const families = text => String(text || "").split(",").map(s => s.trim()).filter(Boolean);
   const swatch = name => SWATCH[key(name)] || null;
 
+  const STORAGE = "kimflora_color_reading_lesson_v1:";
+  const fields = new Map();
+  const groups = new Map([["intro","Mở đầu"],["axes","1. Đọc màu"],["directions","2. Chọn theo cảm giác"],["roles","3. Phân vai và tỷ lệ"],["check","4. Kiểm tra"]]);
+  const values = new Map();
+  function field(group, id, label, original) {
+    const name = group + ":" + id;
+    const base = String(original ?? "");
+    if (!values.has(name)) {
+      let saved = null;
+      try { saved = localStorage.getItem(STORAGE + name); } catch (_) {}
+      values.set(name, saved === null ? base : saved);
+    }
+    fields.set(name, {group, label});
+    return values.get(name);
+  }
+  const out = (g, k, l, v) => esc(field(g, k, l, v)).replace(/\n/g, "<br>");
+  const labelAxis = {name:"Tên", ask:"Câu hỏi", see:"Cách nhận biết", effect:"Tác động thị giác", use:"Cách dùng"};
+  const labelRole = {role:"Vai trò", ratio:"Diện tích", light:"Độ sáng", tone:"Sắc ẩn", chroma:"Độ rực", place:"Cách đặt", avoid:"Lỗi cần tránh"};
+  const labelMistake = {sign:"Dấu hiệu", myth:"Hiểu sai", cause:"Nguyên nhân", check:"Cách kiểm", fix:"Cách sửa"};
+  function itemFields(group, prefix, labels, data) {
+    return Object.fromEntries(Object.entries(data).map(([prop, v]) => [prop, labels[prop] ? field(group, prefix + "-" + prop, prefix + " · " + labels[prop], v) : v]));
+  }
+  const feelHints = {
+    "Dịu dàng": {"Sắc ẩn":"Có thể ấm hoặc lạnh, tùy bảng màu"},
+    "Sang trọng": {"Độ sáng ưu tiên":"Có thể sáng, hoặc trung–tối có vùng sáng", "Sắc ẩn":"Ấm, lạnh hay trung tính tùy ý đồ", "Độ màu":"Thường tiết chế diện tích màu rực", "Họ màu phù hợp":"Kem, trắng ngà, đỏ rượu, xanh hải quân, tím mận, xám", "Lưu ý":"Sang không đồng nghĩa với tối. Thử một bản ngà–kem sáng và một bản đỏ rượu–hải quân có điểm sáng; nhìn vật liệu thật dưới đèn sử dụng rồi mới chọn."},
+    "Nghệ thuật": {"Độ sáng ưu tiên":"Tương phản có chủ đích; không bắt buộc đủ ba bậc", "Độ màu":"Tùy ý đồ; có thể rực hoặc tiết chế"},
+    "Tin cậy": {"Lưu ý":"Xanh lam là một hướng thường dùng, không tự tạo cảm giác tin cậy. Đối chiếu với bối cảnh, thương hiệu và cách khách đọc mẫu."},
+    "Lễ hội": {"Sắc ẩn":"Thường ấm ở ví dụ này; tùy dịp và văn hóa"}
+  };
+  function feelFields(data){
+    return data.map((row,i)=>{
+      const g="feel-"+i;
+      groups.set(g, "2 · " + row["Cảm giác"]);
+      const keys=["Cảm giác","Độ sáng ưu tiên","Sắc ẩn","Độ màu","Họ màu phù hợp","Tỷ lệ gợi ý","Vai trò dễ dùng","Lưu ý"];
+      const base={...row,...feelHints[row["Cảm giác"]]};
+      return Object.fromEntries(keys.map((k,j)=>[k,field(g,"f"+j,k,base[k])]));
+    });
+  }
+
   const CSS = `
 #tab-reading .kfr{--ink:#1e1b4b;--muted:#5b6275;--line:#e6e4f0;--soft:#f7f6fc;--brand:#4338ca;--accent:#c2410c;color:#1f2433;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;line-height:1.6}
 #tab-reading .kfr *{box-sizing:border-box}
+#tab-reading .kfr-editbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+#tab-reading .kfr-editbar button,#tab-reading .kfr-edit button{font:inherit;font-weight:700;padding:6px 12px;border-radius:8px;border:1px solid #c7c2ec;background:#fff;color:#31276c;cursor:pointer}
+#tab-reading .kfr-edit button[type=submit]{background:#4338ca;color:#fff}
+#tab-reading .kfr-edit{width:min(690px,95vw);max-height:85vh;overflow:auto;border:1px solid #dcd7ef;border-radius:14px;background:#fff;color:#1f2433;padding:17px;box-shadow:0 14px 48px #16123c38;font:15px/1.45 system-ui,sans-serif}
+#tab-reading .kfr-edit::backdrop{background:#16123c75}
+#tab-reading .kfr-edit h3{margin:0 0 8px}
+#tab-reading .kfr-edit label{display:block;margin:9px 0 3px;font-weight:650}
+#tab-reading .kfr-edit textarea,#tab-reading .kfr-edit select{display:block;width:100%;box-sizing:border-box;font:inherit;border:1px solid #c7c2ec;border-radius:7px;background:#fff;color:#1f2433;padding:7px}
+#tab-reading .kfr-edit footer{display:flex;gap:8px;background:white;position:sticky;bottom:-17px;padding:10px 0;justify-content:flex-end}
+#tab-reading .kfr-edit [role=alert]{color:#9b1c1c;margin:8px 0}
+#tab-reading .kfr-sources{color:var(--muted);font-size:13px;margin:4px 0 12px}
 #tab-reading .kfr h2,#tab-reading .kfr h3,#tab-reading .kfr h4,#tab-reading .kfr p{margin:0}
 #tab-reading .kfr-hero{background:linear-gradient(135deg,#fff7f2,#f3f1ff);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px}
 #tab-reading .kfr-eyebrow{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
@@ -161,11 +211,12 @@ function installColorReadingLesson() {
 `;
 
   function head(n, title, sub) {
-    return `<div class="kfr-head"><span class="kfr-num">${n}</span><div><h3>${title}</h3><p>${sub}</p></div></div>`;
+    const g=["axes","directions","roles","check"][n-1];
+    return `<div class="kfr-head"><span class="kfr-num">${n}</span><div><h3>${out(g,"title","Tiêu đề",title)}</h3><p>${out(g,"sub","Giới thiệu",sub)}</p></div></div>`;
   }
 
   function axesSection() {
-    const cards = AXES.map(a => `
+    const cards = AXES.map((row,i)=>itemFields("axes","Trục "+(i+1),labelAxis,row)).map(a => `
       <article class="kfr-axis">
         <h4>${esc(a.name)}</h4>
         <p class="kfr-ask">Câu hỏi: “${esc(a.ask)}”</p>
@@ -178,15 +229,16 @@ function installColorReadingLesson() {
         </dl>
       </article>`).join("");
     return `<section class="kfr-sec" id="kfr-s1">
-      ${head(1, "Đọc một màu bằng 3 trục", "Mỗi màu đều trả lời được 3 câu hỏi dưới đây. Gọi đúng tên 3 trục thì mới phối đúng.")}
-      <p class="kfr-goal"><b>Mục tiêu:</b> thay vì nói “hồng này đẹp”, bạn nói được “hồng này <i>sáng · ánh ấm · dịu</i>”. Từ đó biết màu hợp vai trò nào và đi được với màu nào.</p>
+      ${head(1, "Đọc một màu bằng 3 trục", "Tách ba điều: màu thuộc họ nào, sáng hay tối, và rực hay dịu. Sắc ẩn ấm–lạnh là cách so sánh sắc màu.")}
+      <p class="kfr-goal"><b>Mục tiêu:</b> thay vì nói “hồng này đẹp”, bạn nói được “hồng này <i>sáng · ngả tím hơn hồng đào · dịu</i>”. Từ đó biết màu hợp vai trò nào và đi được với màu nào.</p>
       <div class="kfr-axes">${cards}</div>
       <div class="kfr-example">
         <span class="kfr-chip-c" style="background:#f8c8d4"></span>
-        <div style="flex:1 1 220px"><b style="color:var(--ink)">Ví dụ đọc màu – Hồng phấn</b><br>
-          <span class="kfr-tags"><span class="kfr-tag">Độ sáng: Sáng</span><span class="kfr-tag">Sắc ẩn: Ánh ấm</span><span class="kfr-tag">Độ màu: Dịu</span></span></div>
+        <div style="flex:1 1 220px"><b style="color:var(--ink)">Ví dụ đọc màu – Hồng phấn #F8C8D4</b><br>
+          <span class="kfr-tags"><span class="kfr-tag">Độ sáng: Sáng</span><span class="kfr-tag">Sắc ẩn: lạnh hơn hồng đào #F2C6B4</span><span class="kfr-tag">Độ rực: Dịu</span></span></div>
         <div style="flex:1 1 220px;color:var(--muted)">→ Kết luận: hợp làm <b style="color:var(--ink)">màu chủ diện lớn</b> hoặc màu liên kết; cần thêm một điểm trung/tối nhỏ để sản phẩm không bị nhạt.</div>
       </div>
+      <p class="kfr-note"><b>Bài thử:</b> ${out("axes","exercise","Bài thử","Đặt hồng phấn #F8C8D4 lên nền kem, rồi đổi sang nền xanh than. Mã hồng không đổi nhưng mức nổi thay đổi. Chụp hai ảnh không đổi ánh sáng; bản đen trắng để xem sáng–tối, bản màu để xem độ rực và sắc ngả.")}</p>
     </section>`;
   }
 
@@ -194,13 +246,13 @@ function installColorReadingLesson() {
     const parts = String(item["Tỷ lệ gợi ý"] || "").split("/").map(x => parseFloat(x)).filter(n => n > 0);
     if (!parts.length) return "";
     const names = ["Màu chủ", "Hỗ trợ", "Nhấn"];
-    const cols = families(item["Họ màu phù hợp"]).map(swatch).filter(Boolean);
-    while (cols.length < parts.length) cols.push(["#1e1b4b", "#8b8fd6", "#f59e0b"][cols.length]);
+    const cols = ["#334155", "#64748b", "#cbd5e1"];
+    if (parts.length !== 3 || Math.abs(parts.reduce((sum,p)=>sum+p,0)-100)>.001) return "";
     const textOn = hex => {
       const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
       return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#1f2433" : "#fff";
     };
-    return `<div class="kfr-label">Tỷ lệ gợi ý</div>
+    return `<div class="kfr-label">Tỷ lệ tham khảo · các ô chỉ minh họa diện tích</div>
       <div class="kfr-ratio">${parts.map((p, i) => `<div style="flex:${p};background:${cols[i]};color:${textOn(cols[i])}">${p}%</div>`).join("")}</div>
       <div class="kfr-ratio-l">${parts.map((p, i) => `<span style="flex:${p}">${names[i] || ""}</span>`).join("")}</div>`;
   }
@@ -214,7 +266,7 @@ function installColorReadingLesson() {
         <div class="kfr-axis-row">
           <span>Độ sáng</span><span>${esc(x["Độ sáng ưu tiên"])}</span>
           <span>Sắc ẩn</span><span>${esc(x["Sắc ẩn"])}</span>
-          <span>Độ màu</span><span>${esc(x["Độ màu"])}</span>
+          <span>Độ rực</span><span>${esc(x["Độ màu"])}</span>
         </div>
         <div class="kfr-label">Họ màu nên chọn</div>
         <div class="kfr-sw">${sw}</div>
@@ -240,8 +292,8 @@ function installColorReadingLesson() {
         </table></div>
       </details>` : `<p class="kfr-empty">Chưa có dữ liệu cảm giác.</p>`;
     return `<section class="kfr-sec" id="kfr-s2">
-      ${head(2, "Chọn hướng màu theo cảm giác", "Khách thường mô tả bằng cảm giác (“nhẹ nhàng”, “sang”, “vui”). Chọn cảm giác để xem công thức màu tương ứng.")}
-      <p class="kfr-goal"><b>Cách dùng:</b> bấm vào cảm giác khách muốn → chọn hoa trong <i>họ màu gợi ý</i> → chia diện tích đúng <i>tỷ lệ</i> → đọc phần lưu ý trước khi chốt.</p>
+      ${head(2, "Chọn hướng màu theo cảm giác", "Khách thường mô tả bằng cảm giác (“nhẹ nhàng”, “sang”, “vui”). Chọn để xem một điểm bắt đầu, không phải công thức cố định. Cùng một bảng màu có thể cho cảm giác khác khi đổi nền, ánh sáng hoặc chất liệu.")}
+      <p class="kfr-goal"><b>Cách dùng:</b> ${out("directions","method","Cách dùng","bấm vào cảm giác khách muốn → chọn trong các họ màu gợi ý → thử tỷ lệ → xem mẫu cạnh nhau dưới ánh sáng dự định dùng. Nếu khách muốn “sang”, hỏi thêm họ thích sang sáng nhẹ hay sang tối, sâu.")}</p>
       ${body}
     </section>`;
   }
@@ -249,28 +301,28 @@ function installColorReadingLesson() {
   function roleTable(rows) {
     return `<div class="kfr-table-wrap"><table class="kfr-table">
       <thead><tr><th>Vai trò</th><th>Diện tích</th><th>Độ sáng</th><th>Sắc ẩn</th><th>Độ màu</th><th>Cách đặt</th><th>Lỗi cần tránh</th></tr></thead>
-      <tbody>${rows.map(r => `<tr><td data-label="Vai trò">${esc(r.role)}</td><td data-label="Diện tích" style="white-space:nowrap">${esc(r.ratio)}</td><td data-label="Độ sáng">${esc(r.light)}</td><td data-label="Sắc ẩn">${esc(r.tone)}</td><td data-label="Độ màu">${esc(r.chroma)}</td><td data-label="Cách đặt">${esc(r.place)}</td><td data-label="Lỗi cần tránh" class="kfr-avoid">${esc(r.avoid)}</td></tr>`).join("")}</tbody>
+      <tbody>${rows.map((row,i)=>itemFields("roles",(rows===WRAP?"Giấy & nơ ":"Phần chính ")+(i+1),labelRole,row)).map(r => `<tr><td data-label="Vai trò">${esc(r.role)}</td><td data-label="Diện tích" style="white-space:nowrap">${esc(r.ratio)}</td><td data-label="Độ sáng">${esc(r.light)}</td><td data-label="Sắc ẩn">${esc(r.tone)}</td><td data-label="Độ màu">${esc(r.chroma)}</td><td data-label="Cách đặt">${esc(r.place)}</td><td data-label="Lỗi cần tránh" class="kfr-avoid">${esc(r.avoid)}</td></tr>`).join("")}</tbody>
     </table></div>`;
   }
 
   function roleSection() {
-    const bar = [["Màu chủ", 52, "#1e1b4b"], ["Hỗ trợ", 25, "#4f46e5"], ["Liên kết", 13, "#8b8fd6"], ["Nhấn", 6, "#c2410c"]];
+    const bar = [["Màu chủ", 55, "#1e1b4b"], ["Hỗ trợ", 25, "#4f46e5"], ["Liên kết", 15, "#8b8fd6"], ["Nhấn", 5, "#c2410c"]];
     return `<section class="kfr-sec" id="kfr-s3">
-      ${head(3, "Phân vai và chia tỷ lệ trong sản phẩm", "Mỗi màu cần một nhiệm vụ. Màu càng mạnh, diện tích càng nhỏ.")}
-      <p class="kfr-goal"><b>Cách dùng:</b> sau khi có bộ màu, gán mỗi màu một vai dưới đây rồi kiểm tra độ sáng – sắc ẩn – độ màu có khớp với vai đó không.</p>
-      <div class="kfr-roles-bar" role="img" aria-label="Tỷ lệ tham khảo: màu chủ khoảng một nửa, hỗ trợ một phần tư, liên kết 10 đến 15 phần trăm, nhấn dưới 8 phần trăm">
+      ${head(3, "Phân vai và chia tỷ lệ trong sản phẩm", "Mỗi màu cần một nhiệm vụ. Diện tích là một cách kiểm soát sức hút, không phải quy tắc cố định.")}
+      <p class="kfr-goal"><b>Cách dùng:</b> ${out("roles","method","Cách dùng","sau khi có bộ màu, gán mỗi màu một vai dưới đây rồi kiểm tra độ sáng – sắc ẩn – độ màu có khớp với vai đó không.")}</p>
+      <div class="kfr-roles-bar" role="img" aria-label="Ví dụ: chủ 55%, hỗ trợ 25%, liên kết 15%, nhấn 5%">
         ${bar.map(([n, w, c]) => `<div style="flex:${w};background:${c}">${n}</div>`).join("")}
       </div>
-      <div class="kfr-ratio-l" style="margin-bottom:10px"><span>Tỷ lệ tham khảo trên phần hoa</span></div>
+      <div class="kfr-ratio-l" style="margin-bottom:10px"><span>${out("roles","example","Ví dụ về diện tích","Ví dụ 55 / 25 / 15 / 5. Ước theo diện tích nhìn thấy từ mặt chính, không đếm số bông. Tính chung cả nền, hoa, giấy và nơ nếu đang đánh giá tổng thể; bỏ vai nào thì chia lại đủ 100%.")}</span></div>
       ${roleTable(ROLES)}
       <h4 class="kfr-sub">Giấy gói và nơ</h4>
-      <p style="color:var(--muted);font-size:15px;margin-bottom:2px">Tỷ lệ tính trên riêng phần giấy hoặc phần nơ.</p>
+      <p style="color:var(--muted);font-size:15px;margin-bottom:2px">${out("roles","wrapping","Giấy gói và nơ","Đánh giá phần giấy và nơ cùng tổng thể trước; chỉ tách riêng khi cần chia tỷ lệ các lớp trong chính phần đó.")}</p>
       ${roleTable(WRAP)}
     </section>`;
   }
 
   function mythSection() {
-    const rows = MISTAKES.map(m => `<tr>
+    const rows = MISTAKES.map((row,i)=>itemFields("check","Lỗi "+(i+1),labelMistake,row)).map(m => `<tr>
       <td data-label="Dấu hiệu">${esc(m.sign)}<span class="kfr-err-myth">Hiểu sai: “${esc(m.myth)}”</span></td>
       <td data-label="Nguyên nhân">${esc(m.cause)}</td>
       <td data-label="Xử lý"><b>Kiểm tra:</b> ${esc(m.check)}<br><b>Sửa:</b> ${esc(m.fix)}</td>
@@ -283,15 +335,80 @@ function installColorReadingLesson() {
         <tbody>${rows}</tbody>
       </table></div>
       <h4 class="kfr-sub">Danh sách tự kiểm tra</h4>
-      <ul class="kfr-check">${CHECKLIST.map(c => `<li><label><input type="checkbox"><span>${esc(c)}</span></label></li>`).join("")}</ul>
+      <ul class="kfr-check">${CHECKLIST.map((c,i)=>field("check","check-"+i,"Tự kiểm "+(i+1),c)).map(c => `<li><label><input type="checkbox"><span>${esc(c)}</span></label></li>`).join("")}</ul>
     </section>`;
+  }
+
+  function openEditor(tab, onSave){
+    const dialog=document.createElement("dialog");
+    dialog.className="kfr-edit";
+    dialog.setAttribute("aria-labelledby","kfr-editor-heading");
+    dialog.innerHTML=`<h3 id="kfr-editor-heading">Chỉnh sửa nội dung</h3><p>Sửa theo từng phần; có thể đổi mục rồi bấm Lưu một lần.</p><form><label for="kfr-edit-part">Phần bài học</label><select id="kfr-edit-part"></select><div data-inputs></div><p role="alert" hidden></p><footer><button type="button" data-cancel>Hủy</button><button type="submit">Lưu</button></footer></form>`;
+    const form=dialog.querySelector("form"), select=dialog.querySelector("select"), inputs=dialog.querySelector("[data-inputs]"), error=dialog.querySelector("[role=alert]"), draft=new Map();
+    groups.forEach((label,name)=>select.add(new Option(label,name)));
+    function readInputs(){
+      for(const a of inputs.querySelectorAll("textarea")) draft.set(a.dataset.name,a.value.trim());
+    }
+    function showFields(){
+      inputs.replaceChildren();
+      for(const [name,meta] of fields){
+        if(meta.group!==select.value) continue;
+        const label=document.createElement("label"), area=document.createElement("textarea");
+        area.id="kfr-text-"+inputs.children.length;
+        area.dataset.name=name;
+        area.maxLength=1600;
+        area.rows=3;
+        area.value=draft.has(name)?draft.get(name):values.get(name);
+        label.htmlFor=area.id;
+        label.textContent=meta.label;
+        inputs.append(label,area);
+      }
+    }
+    showFields();
+    select.addEventListener("change",()=>{readInputs();showFields();});
+    dialog.querySelector("[data-cancel]").addEventListener("click",()=>dialog.close());
+    dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+    form.addEventListener("submit",e=>{
+      e.preventDefault();
+      readInputs();
+      error.hidden=true;
+      const changed=[...draft].filter(([name,value])=>value!==values.get(name));
+      for(const [name,value] of changed){
+        if(name.startsWith("feel-")&&name.endsWith(":f5")&&value){
+          const parts=value.split("/").map(t=>t.trim());
+          if(parts.length!==3||parts.some(t=>!/^\d+(?:\.\d{1,2})?$/.test(t)||Number(t)<=0)||Math.abs(parts.reduce((n,t)=>n+Number(t),0)-100)>.001){
+            select.value=fields.get(name).group;showFields();
+            error.textContent="Tỷ lệ cần có ba số dương cộng đúng 100, ví dụ 60 / 30 / 10.";error.hidden=false;return;
+          }
+        }
+        if(value.length>1600){error.textContent="Mỗi ô không quá 1.600 ký tự.";error.hidden=false;return;}
+      }
+      if(!changed.length){dialog.close();return;}
+      try{
+        for(const [name,value] of changed){
+          localStorage.setItem(STORAGE+name,value);
+          values.set(name,value);
+        }
+      }catch(_){
+        error.textContent="Chưa lưu được tất cả thay đổi. Nội dung còn trong cửa sổ này, bạn có thể bấm Lưu lại.";
+        error.hidden=false;return;
+      }
+      dialog.close();
+      onSave();
+    });
+    tab.append(dialog);
+    dialog.showModal();
+    select.focus();
   }
 
   function render() {
     const tab = document.getElementById("tab-reading");
     if (!tab || tab.querySelector(".kfr")) return;
-    let data = [];
-    try { if (Array.isArray(feelingGuideData)) data = feelingGuideData; } catch (_) {}
+    let rawData = [];
+    try { if (Array.isArray(feelingGuideData)) rawData = feelingGuideData; } catch (_) {}
+    let data = [], selected = 0;
+    const editable = window.__kfReadOnly === false;
+    const messages = [""];
 
     const style = document.createElement("style");
     style.textContent = CSS;
@@ -303,23 +420,41 @@ function installColorReadingLesson() {
       ["Phân vai & tỷ lệ", "Màu nào làm gì, chiếm bao nhiêu"],
       ["Kiểm tra", "Dấu hiệu, nguyên nhân, cách sửa"]
     ];
+    function paint(){
+    fields.clear();
+    data=feelFields(rawData);
     tab.innerHTML = `<div class="kfr">
       <header class="kfr-hero">
+        ${editable ? `<div class="kfr-editbar"><button type="button" data-kfr-edit>Chỉnh sửa nội dung</button><span role="status">${esc(messages[0])}</span></div>` : ""}
         <div class="kfr-eyebrow">Bài học nền tảng · Phối màu</div>
-        <h2>Đọc màu &amp; chọn màu theo cảm giác</h2>
-        <p>Bài này giúp bạn mô tả chính xác một màu, rồi biến cảm giác khách mong muốn thành bộ màu cụ thể với tỷ lệ rõ ràng cho hoa, giấy và nơ.</p>
+        <h2>${out("intro","title","Tên bài","Đọc màu & chọn màu theo cảm giác")}</h2>
+        <p>${out("intro","overview","Giới thiệu bài","Bài này giúp bạn đọc một màu, chọn hướng phối theo cảm giác và kiểm tra vì sao bảng phối bị chìm, chói hoặc rối. Ví dụ dùng trong thiết kế hoa nhưng nguyên tắc cũng dùng được cho bao bì, thời trang và trưng bày.")}</p>
         <div class="kfr-when">
-          <div><b>Khi tư vấn khách</b><span>Khách nói “muốn nhẹ nhàng”, “muốn sang” → tra ở bước 2.</span></div>
-          <div><b>Khi chọn hoa, giấy, nơ</b><span>Đọc từng màu theo 3 trục ở bước 1, chia vai ở bước 3.</span></div>
-          <div><b>Khi sản phẩm “sai sai”</b><span>Bị chói, rời rạc hay nặng nề → xem bước 4.</span></div>
+          <div><b>Khi tư vấn khách</b><span>${out("intro","customer","Khi tư vấn khách","Khách nói “muốn nhẹ nhàng”, “muốn sang” → tra ở bước 2.")}</span></div>
+          <div><b>Khi chọn hoa, giấy, nơ</b><span>${out("intro","materials","Khi chọn hoa, giấy, nơ","Đọc từng màu theo 3 trục ở bước 1, chia vai ở bước 3.")}</span></div>
+          <div><b>Khi sản phẩm “sai sai”</b><span>${out("intro","diagnosis","Khi sản phẩm chưa ổn","Bị chói, rời rạc hay nặng nề → xem bước 4.")}</span></div>
         </div>
       </header>
       <ol class="kfr-steps" aria-label="Lộ trình bài học">${steps.map(([t, s], i) =>
         `<li><button type="button" data-kfr-go="kfr-s${i + 1}"><span class="kfr-num">${i + 1}</span><span><b>${t}</b><small>${s}</small></span></button></li>`).join("")}</ol>
       ${axesSection()}${feelingSection(data)}${roleSection()}${mythSection()}
+      <p class="kfr-sources">${out("intro","sources","Tài liệu tham khảo","Tham khảo: Understanding Formal Analysis, Getty Education; International Lighting Vocabulary, CIE.")}</p>
     </div>`;
+    if (selected) selectFeeling(selected);
+    }
+    function selectFeeling(i){
+      if (!data[i]) return;
+      selected=i;
+      tab.querySelectorAll("[data-kfr-feel]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.kfrFeel) === i)));
+      tab.querySelector("[data-kfr-feel-out]").innerHTML=feelingCard(data[i]);
+    }
+    paint();
 
     tab.addEventListener("click", e => {
+      if (editable && e.target.closest("[data-kfr-edit]")) {
+        openEditor(tab, () => { messages[0]="Đã gửi thay đổi để đồng bộ. Xem trạng thái lưu trong Cài đặt."; paint(); tab.querySelector("[data-kfr-edit]")?.focus(); });
+        return;
+      }
       const go = e.target.closest("[data-kfr-go]");
       if (go) {
         document.getElementById(go.dataset.kfrGo)?.scrollIntoView({behavior: "smooth", block: "start"});
@@ -327,10 +462,7 @@ function installColorReadingLesson() {
       }
       const pick = e.target.closest("[data-kfr-feel]");
       if (!pick) return;
-      const item = data[Number(pick.dataset.kfrFeel)];
-      if (!item) return;
-      pick.parentElement.querySelectorAll("[data-kfr-feel]").forEach(b => b.setAttribute("aria-pressed", String(b === pick)));
-      tab.querySelector("[data-kfr-feel-out]").innerHTML = feelingCard(item);
+      selectFeeling(Number(pick.dataset.kfrFeel));
     });
   }
 
