@@ -447,6 +447,8 @@ function installEditorDrafts(initial){
   return null;
  }
  function identity(f){
+  const recipeEditor=f.closest("#kfLabEditor");
+  if(recipeEditor)return "practical-mix|"+(recipeEditor.dataset.kfRecipeContext||"unbound")+"|"+f.id;
   const parts=[];
   for(let n=f;n&&n!==document.body;n=n.parentElement){
    if(n.id&&document.querySelectorAll("[id]").length&&document.getElementById(n.id)===n){parts.unshift("#"+n.id);if(n!==f)break;}
@@ -494,7 +496,7 @@ function installEditorDrafts(initial){
   if(!b)return;
   const label=(b.textContent||b.value||"").trim().replace(/^[^\p{L}]+/u,"");
   if(!/^(lưu|save|cập nhật)(?:\s|$)/i.test(label))return;
-  const scope=b.closest('.knowledge-section,.knowledge-deep,details,[class*="editor"],[role="dialog"],form');
+  const scope=b.closest('#kfLabEditor,.knowledge-section,.knowledge-deep,details,[class*="editor"],[role="dialog"],form');
   const fields=scope?[...scope.querySelectorAll(selector)].map(field).filter(Boolean):active?[active]:[];
   const ids=new Set(fields.map(f=>seen.get(f)?.id).filter(Boolean));
   if(ids.size)saveIntent={ids,until:Date.now()+3000};
