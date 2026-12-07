@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kim Flora · Cổng học viên</title>
-<script>(function(){try{if(sessionStorage.getItem("kf_guest_session_v2")||localStorage.getItem("kf_guest_session_v2")){var d=document.documentElement;d.classList.add("kf-restoring");setTimeout(function(){d.classList.remove("kf-restoring")},30000)}}catch(e){}})();</script>
+<script>(function(){try{if(sessionStorage.getItem("kf_guest_session_v2")||localStorage.getItem("kf_guest_session_v2")||localStorage.getItem("kf-member-auth")){var d=document.documentElement;d.classList.add("kf-restoring");setTimeout(function(){d.classList.remove("kf-restoring")},30000)}}catch(e){}})();</script>
 <style>html.kf-restoring #loginPanel{display:none!important}html:not(.kf-restoring) #restoreNotice{display:none}#restoreNotice{max-width:30rem;margin-inline:auto;text-align:center}</style>
 <script>(function(){var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));if(q.get("admin")==="1"||(h.get("type")==="recovery"&&!q.get("member"))){q.delete("admin");var r=q.toString();location.replace("admin.html"+(r?"?"+r:"")+location.hash);}})();</script>
 <link rel="stylesheet" href="./portal.css?v=member-1"></head>
@@ -30,7 +30,7 @@ import {captureLocalSnapshot,downloadSnapshotFile} from "./supabase/kim-flora-sy
 import {colorCurriculumScript, applyPaletteToneFilter, paletteToneFilterScript, savedPaletteLibraryScript} from "./color-curriculum.js?v=palette-library-2";
 import {colorReadingScript} from "./color-reading.js?v=reading-5";
 import {colorDesignScript} from "./color-design.js?v=design-2";
-import {readCached,clearContentCache} from "./kf-content-cache.js?v=1";
+import {readCached} from "./kf-content-cache.js?v=1";
 const url="https://kqoyujqlkanwpdedqljr.supabase.co";
 const key="sb_publishable_jgSqB-1vyxcnojsbKJ3Tmg_8PsoZrvX";
 const client=createClient(url,key,{auth:{detectSessionInUrl:false}});
@@ -546,7 +546,263 @@ if(!adminMode&&guestSession){
   if(err.status===401){forgetGuestSession();void clearContentCache();say("Phiên truy cập đã hết hạn. Vui lòng đăng nhập lại.");}
   else say("Không tải được tài liệu: "+err.message+" Phiên đăng nhập vẫn được giữ, vui lòng tải lại trang.");
  }).finally(()=>{guestSubmit.disabled=false;document.documentElement.classList.remove("kf-restoring");});
-}else document.documentElement.classList.remove("kf-restoring");
+}
+
+// ===== Thành viên trả phí =====
+// Tắt thanh toán trực tuyến cho tới khi SePay được kết nối; Kim Flora kích hoạt gói trong trang quản trị.
+const KF_ONLINE_PAYMENT=false;
+let memberSession=null,memberState=null,memberPollTimer=null,memberPollUntil=0,memberUser=null;
+const vnd=n=>new Intl.NumberFormat("vi-VN").format(n)+" đ";
+const memberDate=new Intl.DateTimeFormat("vi-VN",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Asia/Ho_Chi_Minh"});
+const memberPageUrl=new URL("guest.html",location.href).href;
+const memberForms=["memberLogin","memberSignup","memberRecovery"];
+function showLoginMode(mode){
+ const member=mode==="member";
+ $("tabMember").setAttribute("aria-selected",String(member));
+ $("tabGuest").setAttribute("aria-selected",String(!member));
+ for(const id of memberForms)$(id).classList.toggle("hidden",!member||id!=="memberLogin");
+ $("guestLogin").classList.toggle("hidden",member);
+ $("loginTitle").textContent=member?"Đăng nhập thành viên":"Đăng nhập học viên";
+ $("loginInfo").textContent=member?"Đăng nhập bằng email để xem tài liệu và quản lý gói thành viên.":"Nhập tên học viên và mật khẩu do Kim Flora cấp. Sau lần đăng nhập đầu tiên, hãy dùng lại cùng trình duyệt.";
+ say("");
+}
+function showMemberForm(id,title,info){
+ for(const f of memberForms)$(f).classList.toggle("hidden",f!==id);
+ $("guestLogin").classList.add("hidden");
+ if(title)$("loginTitle").textContent=title;
+ if(info)$("loginInfo").textContent=info;
+}
+$("tabMember").onclick=()=>showLoginMode("member");
+$("tabGuest").onclick=()=>showLoginMode("guest");
+$("showSignup").onclick=()=>{showMemberForm("memberSignup","Tạo tài khoản thành viên","Đăng ký bằng email, sau đó chọn gói để mở toàn bộ tài liệu.");say("");};
+$("backToLogin").onclick=()=>showLoginMode("member");
+function memberError(e){
+ const m=String(e?.message||e||"");
+ if(/invalid login credentials/i.test(m))return "Email hoặc mật khẩu không đúng.";
+ if(/email not confirmed/i.test(m))return "Email chưa được xác nhận. Hãy mở thư xác nhận (kiểm tra cả mục Spam) hoặc liên hệ Kim Flora.";
+ if(/already registered|already exists/i.test(m))return "Email này đã có tài khoản. Hãy đăng nhập hoặc dùng Quên mật khẩu.";
+ if(/rate limit|too many/i.test(m))return "Thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.";
+ if(/password should be|weak password/i.test(m))return "Mật khẩu quá yếu. Hãy dùng ít nhất 8 ký tự, có chữ và số.";
+ if(/Gói chưa mở bán|Chưa cấu hình/i.test(m))return "Kim Flora đang cập nhật bảng giá. Vui lòng quay lại sau.";
+ return m||"Có lỗi xảy ra. Vui lòng thử lại.";
+}
+async function memberApi(action,body={}){
+ const {data:{session}}=await memberClient.auth.getSession();
+ if(!session){const e=new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");e.status=401;throw e;}
+ return api(action,{...body,device:guestDevice()},session.access_token);
+}
+async function refreshMember(){
+ const {data,error}=await memberClient.rpc("kf_member_status");
+ if(error)throw error;
+ memberState=data;renderMember();
+ return data;
+}
+function renderMember(){
+ const st=memberState||{};
+ const exp=st.expires_at?new Date(st.expires_at):null;
+ const email=memberUser?.email||"";
+ $("memberSummary").textContent=st.active
+  ?email+" · Gói còn hạn đến "+memberDate.format(exp)+"."
+  :email+(exp?" · Gói đã hết hạn ngày "+memberDate.format(exp)+". Gia hạn để tiếp tục xem tài liệu.":" · Tài khoản chưa có gói. "+(KF_ONLINE_PAYMENT?"Thanh toán để mở toàn bộ tài liệu.":"Liên hệ Kim Flora để được kích hoạt gói."));
+ const plan=st.plan,ready=KF_ONLINE_PAYMENT&&!!(plan&&plan.price_vnd&&st.bank);
+ $("planName").textContent=plan?.name||"Gói 1 năm";
+ $("planPrice").textContent=ready?vnd(plan.price_vnd)+" / "+plan.duration_days+" ngày":KF_ONLINE_PAYMENT?"Kim Flora đang cập nhật bảng giá. Vui lòng quay lại sau.":"Thanh toán trực tuyến sắp mở. Vui lòng liên hệ Kim Flora để được kích hoạt gói.";
+ $("memberCheckout").disabled=!ready;
+ $("memberCheckout").classList.toggle("hidden",!KF_ONLINE_PAYMENT);
+ $("memberCheckout").textContent=st.active?"Gia hạn thêm 1 năm":"Thanh toán gói 1 năm";
+ $("memberOpenLessons").classList.toggle("hidden",!st.active);
+ const order=KF_ONLINE_PAYMENT?st.order:null;
+ $("payBox").classList.toggle("hidden",!(order&&st.bank));
+ if(order&&st.bank){
+  const q=new URLSearchParams({acc:st.bank.account_number,bank:st.bank.bank_code,amount:String(order.amount_vnd),des:order.code,template:"compact"});
+  const src="https://qr.sepay.vn/img?"+q;
+  if($("payQr").getAttribute("src")!==src)$("payQr").src=src;
+  $("payBank").textContent=st.bank.bank_code;
+  $("payAccount").textContent=st.bank.account_number;
+  $("payName").textContent=st.bank.account_name||"";
+  $("payAmount").textContent=vnd(order.amount_vnd);
+  $("payCode").textContent=order.code;
+  startMemberPoll();
+ }else stopMemberPoll();
+}
+document.querySelectorAll(".copy-button").forEach(b=>b.onclick=async()=>{
+ const text=$(b.dataset.copy).textContent;
+ try{await navigator.clipboard.writeText(text);b.textContent="Đã chép";setTimeout(()=>b.textContent="Chép",1500);}catch(_){}
+});
+function stopMemberPoll(){clearInterval(memberPollTimer);memberPollTimer=null;}
+function startMemberPoll(){
+ memberPollUntil=Date.now()+30*60*1000;
+ if(memberPollTimer)return;
+ memberPollTimer=setInterval(async()=>{
+  if(Date.now()>memberPollUntil||$("memberPanel").classList.contains("hidden")){stopMemberPoll();return;}
+  const before=memberState?.expires_at||"";
+  try{
+   await refreshMember();
+   if((memberState?.expires_at||"")!==before&&memberState?.active){
+    stopMemberPoll();
+    $("payBox").classList.add("hidden");
+    say("Đã nhận thanh toán. Gói của bạn còn hạn đến "+memberDate.format(new Date(memberState.expires_at))+".");
+   }
+  }catch(_){}
+ },5000);
+}
+function showMemberPanel(){
+ $("loginPanel").classList.add("hidden");
+ $("contentPanel").classList.add("hidden");
+ $("memberPanel").classList.remove("hidden");
+ window.scrollTo({top:0,behavior:"instant"});
+ renderMember();
+}
+function closeMemberContent(){
+ $("viewer").replaceChildren();currentFrame=null;
+ $("contentPanel").classList.add("hidden");
+}
+async function loadMemberContent(){
+ say("Đang tải tài liệu…");
+ try{
+  const [main,snapshot]=await Promise.all([
+   cachedRead("public:published/main",have=>memberApi("member-read",{key:"published/main",have})),
+   cachedRead("public:published/snapshot",have=>memberApi("member-read",{key:"published/snapshot",have}))
+  ]);
+  $("memberPanel").classList.add("hidden");
+  showContent(main.value?.html||"",{readOnly:true,snapshot:snapshot.value});
+  $("openMemberAccount").classList.remove("hidden");
+  say("");
+ }catch(e){
+  if(e.status===401){await memberSignOut(e.message);return;}
+  if(e.status===402){void clearContentCache();await refreshMember().catch(()=>{});showMemberPanel();say(e.message);return;}
+  showMemberPanel();say(e.message);
+ }
+}
+async function enterMember(session){
+ memberSession=session;memberUser=session.user;
+ try{await refreshMember();}catch(e){say(memberError(e));showMemberPanel();return;}
+ if(memberState.active)await loadMemberContent();
+ else showMemberPanel();
+}
+async function memberSignOut(message){
+ stopMemberPoll();
+ try{await memberClient.auth.signOut();}catch(_){}
+ memberSession=null;memberUser=null;memberState=null;
+ void clearContentCache();
+ closeMemberContent();
+ $("memberPanel").classList.add("hidden");
+ $("openMemberAccount").classList.add("hidden");
+ $("loginPanel").classList.remove("hidden");
+ showLoginMode("member");
+ if(message)say(message);
+}
+$("memberLogin").onsubmit=async e=>{
+ e.preventDefault();
+ const button=e.submitter||$("memberLogin").querySelector("button[type=submit]");
+ if(button.disabled)return;button.disabled=true;say("Đang đăng nhập…");
+ try{
+  const {data,error}=await memberClient.auth.signInWithPassword({email:$("memberEmail").value.trim(),password:$("memberPassword").value});
+  if(error)throw error;
+  $("memberPassword").value="";
+  await enterMember(data.session);
+ }catch(err){say(memberError(err));}
+ finally{button.disabled=false;}
+};
+$("memberSignup").onsubmit=async e=>{
+ e.preventDefault();
+ const password=$("signupPassword").value;
+ if(password.length<8)return say("Mật khẩu cần ít nhất 8 ký tự.");
+ if(password!==$("signupConfirm").value)return say("Hai mật khẩu chưa trùng nhau.");
+ const button=$("memberSignup").querySelector("button[type=submit]");
+ if(button.disabled)return;button.disabled=true;say("Đang tạo tài khoản…");
+ try{
+  const email=$("signupEmail").value.trim();
+  await api("member-signup",{email,password});
+  const {data,error}=await memberClient.auth.signInWithPassword({email,password});
+  $("memberSignup").reset();
+  if(error){showLoginMode("member");$("memberEmail").value=email;say("Đã tạo tài khoản. Hãy đăng nhập.");return;}
+  await enterMember(data.session);
+ }catch(err){say(memberError(err));}
+ finally{button.disabled=false;}
+};
+$("forgotMemberPassword").onclick=async()=>{
+ const email=$("memberEmail").value.trim();
+ if(!email)return say("Nhập email của bạn trước, rồi bấm Quên mật khẩu.");
+ try{
+  const {error}=await memberClient.auth.resetPasswordForEmail(email,{redirectTo:memberPageUrl+"?member=recovery"});
+  if(error)throw error;
+  say("Nếu email đã đăng ký, bạn sẽ nhận thư đặt lại mật khẩu. Kiểm tra cả mục Spam.");
+ }catch(err){say(memberError(err));}
+};
+let memberRecovering=new URLSearchParams(location.search).get("member")==="recovery";
+memberClient.auth.onAuthStateChange((event,session)=>{
+ if(event==="PASSWORD_RECOVERY"){memberRecovering=true;$("loginPanel").classList.remove("hidden");showMemberForm("memberRecovery","Đặt mật khẩu mới","Nhập mật khẩu mới cho tài khoản thành viên.");}
+ if(event==="TOKEN_REFRESHED"&&session)memberSession=session;
+});
+$("memberRecovery").onsubmit=async e=>{
+ e.preventDefault();
+ const password=$("memberNewPassword").value;
+ if(password.length<8)return say("Mật khẩu cần ít nhất 8 ký tự.");
+ if(password!==$("memberNewConfirm").value)return say("Hai mật khẩu chưa trùng nhau.");
+ try{
+  const {data:{session}}=await memberClient.auth.getSession();
+  if(!session)throw new Error("Liên kết đã hết hạn. Hãy yêu cầu thư đặt lại mật khẩu mới.");
+  const {error}=await memberClient.auth.updateUser({password});
+  if(error)throw error;
+  memberRecovering=false;
+  history.replaceState(null,"",location.pathname);
+  say("Đã lưu mật khẩu mới.");
+  await enterMember(session);
+ }catch(err){say(memberError(err));}
+};
+$("memberCheckout").onclick=async()=>{
+ const b=$("memberCheckout");if(b.disabled)return;b.disabled=true;
+ try{
+  const {data,error}=await memberClient.rpc("kf_member_checkout",{p_plan:"nam"});
+  if(error)throw error;
+  memberState=data;renderMember();
+  $("payBox").scrollIntoView({behavior:"smooth",block:"start"});
+  say("");
+ }catch(err){say(memberError(err));}
+ finally{b.disabled=!(memberState?.plan?.price_vnd&&memberState?.bank);}
+};
+$("memberOpenLessons").onclick=()=>void loadMemberContent();
+$("openMemberAccount").onclick=async()=>{
+ closeMemberContent();showMemberPanel();
+ try{await refreshMember();}catch(e){say(memberError(e));}
+};
+$("memberLogout").onclick=()=>void memberSignOut("");
+$("memberChangePasswordButton").onclick=async()=>{
+ const password=$("memberChangePassword").value;
+ if(password.length<8)return say("Mật khẩu mới cần ít nhất 8 ký tự.");
+ try{
+  const {error}=await memberClient.auth.updateUser({password});
+  if(error)throw error;
+  $("memberChangePassword").value="";
+  say("Đã đổi mật khẩu.");
+ }catch(err){say(memberError(err));}
+};
+let checkingMember=false;
+async function checkMemberAccess(){
+ if(!memberSession||!currentFrame||checkingMember)return;
+ checkingMember=true;
+ try{await memberApi("member-status");}
+ catch(e){
+  if(e.status===401)await memberSignOut(e.message);
+  else if(e.status===402||e.status===409){
+   closeMemberContent();
+   if(e.status===402){void clearContentCache();await refreshMember().catch(()=>{});}
+   showMemberPanel();say(e.message);
+  }
+ }finally{checkingMember=false;}
+}
+setInterval(checkMemberAccess,30000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void checkMemberAccess();});
+if(!adminMode&&!guestSession){
+ try{
+  const {data:{session}}=await memberClient.auth.getSession();
+  const q=new URLSearchParams(location.search);
+  if(session&&(memberRecovering||q.get("member")==="recovery"))showMemberForm("memberRecovery","Đặt mật khẩu mới","Nhập mật khẩu mới cho tài khoản thành viên.");
+  else if(session){if(q.get("member"))history.replaceState(null,"",location.pathname);await enterMember(session);}
+ }catch(err){console.warn("Kim Flora member restore",err);}
+ finally{document.documentElement.classList.remove("kf-restoring");}
+}
 if(adminMode){
  await restoreAdminSession();
  client.auth.onAuthStateChange((event,session)=>{
