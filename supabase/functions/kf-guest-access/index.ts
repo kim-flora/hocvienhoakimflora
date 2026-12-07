@@ -54,15 +54,23 @@ async function rpc(action:string,p:Record<string,unknown>){
  if(error)throw new Error("Server data unavailable");
  return data;
 }
-async function isAdmin(req:Request){
+// Client that acts as the signed-in caller, so database functions check their own rights.
+function callerClient(req:Request){
  const token=req.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
- if(!token)return false;
- const userClient=createClient(url,anonKey,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false,autoRefreshToken:false}});
- const {data,error}=await userClient.auth.getUser(token);
- if(error||!data?.user?.id)return false;
- const {data:allowed,error:allowError}=await userClient.rpc("kf_is_admin");
- return !allowError&&allowed===true;
+ if(!token)return null;
+ return {token,client:createClient(url,anonKey,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false,autoRefreshToken:false}})};
 }
+async function adminUserId(req:Request){
+ const caller=callerClient(req);
+ if(!caller)return null;
+ const {data,error}=await caller.client.auth.getUser(caller.token);
+ if(error||!data?.user?.id)return null;
+ const {data:allowed,error:allowError}=await caller.client.rpc("kf_is_admin");
+ return !allowError&&allowed===true?data.user.id:null;
+}
+async function isAdmin(req:Request){return (await adminUserId(req))!==null;}
+const memberEmail=(value:unknown)=>{const email=String(value||"").trim().toLowerCase();return email.length<=200&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)?email:null;};
+const memberPassword=(value:unknown)=>typeof value==="string"&&value.length>=8&&value.length<=128&&value.trim()===value?value:null;
 // published/snapshot is stored one key per row; assemble it on the server.
 async function readContent(key:string){
  if(key==="published/snapshot"){
@@ -224,6 +232,48 @@ Deno.serve(async req=>{
    const result=await rpc(action,{id});
    if(!result.ok)return out(409,{error:"Hãy thu hồi mã Guest trước khi xóa."});
    return out(200,{ok:true});
+  }
+  // Quản trị tạo tài khoản thành viên. Mật khẩu chỉ chuyển cho Supabase Auth (lưu dạng băm), không trả lại, không ghi log.
+  if(action==="create-member"){
+   const email=memberEmail(b.email);
+   const password=memberPassword(b.password);
+   const name=String(b.name||"").trim().normalize("NFC");
+   if(!email)return out(400,{error:"Email không hợp lệ."});
+   if(!password)return out(400,{error:"Mật khẩu cần 8–128 ký tự, không có khoảng trắng ở đầu hoặc cuối."});
+   if(name.length<1||name.length>80)return out(400,{error:"Tên đăng nhập cần 1–80 ký tự."});
+   const tier=b.tier===undefined||b.tier===null||b.tier===""?null:String(b.tier);
+   if(tier!==null&&tier!=="basic"&&tier!=="pro")return out(400,{error:"Gói không hợp lệ."});
+   const expiresAt=tier===null?null:new Date(String(b.expires_at||""));
+   if(tier!==null&&(!expiresAt||Number.isNaN(expiresAt.getTime())||expiresAt.getTime()<=Date.now()))return out(400,{error:"Hạn dùng phải là một ngày trong tương lai."});
+   const {data,error}=await service.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{display_name:name,created_by_admin:true}});
+   if(error||!data?.user?.id){
+    if(error&&/already|exists|registered/i.test(error.message))return out(409,{error:"Email này đã có tài khoản."});
+    if(error&&/password/i.test(error.message))return out(400,{error:"Mật khẩu chưa đạt yêu cầu bảo mật của hệ thống. Hãy dùng mật khẩu dài hơn, có chữ và số."});
+    console.error("create-member",error?.message||"no user");
+    return out(400,{error:"Chưa tạo được tài khoản. Vui lòng thử lại."});
+   }
+   let warning=null;
+   if(tier!==null){
+    const caller=callerClient(req)!;
+    const {error:expiryError}=await caller.client.rpc("kf_admin_set_member_expiry",{p_user:data.user.id,p_expires_at:expiresAt!.toISOString(),p_tier:tier});
+    if(expiryError){console.error("create-member expiry",expiryError.message);warning="Đã tạo tài khoản nhưng chưa đặt được hạn dùng. Hãy đặt hạn trong danh sách thành viên.";}
+   }
+   return out(200,{id:data.user.id,email,name,tier:warning?null:tier,expires_at:warning||!expiresAt?null:expiresAt.toISOString(),warning});
+  }
+  // Quản trị đặt mật khẩu mới cho một thành viên (không áp dụng cho chính tài khoản quản trị đang dùng).
+  if(action==="set-member-password"){
+   const id=String(b.id||"");
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return out(400,{error:"ID không hợp lệ."});
+   const password=memberPassword(b.password);
+   if(!password)return out(400,{error:"Mật khẩu cần 8–128 ký tự, không có khoảng trắng ở đầu hoặc cuối."});
+   if(id.toLowerCase()===String(await adminUserId(req)).toLowerCase())return out(400,{error:"Đổi mật khẩu quản trị ở mục Đổi mật khẩu quản trị."});
+   const {data,error}=await service.auth.admin.updateUserById(id,{password});
+   if(error||!data?.user){
+    if(error&&/password/i.test(error.message))return out(400,{error:"Mật khẩu chưa đạt yêu cầu bảo mật của hệ thống. Hãy dùng mật khẩu dài hơn, có chữ và số."});
+    console.error("set-member-password",error?.message||"no user");
+    return out(400,{error:"Chưa đặt được mật khẩu mới."});
+   }
+   return out(200,{id,email:data.user.email||"",name:String(data.user.user_metadata?.display_name||"")});
   }
   if(action==="confirm-member"){
    const id=String(b.id||"");
