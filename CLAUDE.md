@@ -30,6 +30,29 @@ Hướng dẫn cho Claude khi làm việc với repo này. Trả lời người 
 4. Không bao giờ làm mất nội dung người dùng tự soạn (các mục "Đã sửa", mục tự thêm, màu tự thêm).
 5. Báo lại người dùng: đã làm gì, mã bản sao lưu, những điểm cần họ tự kiểm.
 
+## Sửa bài: chỉ lưu trên Supabase, không lưu trên repo
+
+- **Nội dung bài học chỉ sửa trên Supabase** (`published/main` hoặc `snapshot_entries`). Không tạo, không sửa file nội dung trong repo, kể cả file nháp, bản xuất HTML hay file `.js` chứa chữ bài học.
+- Không thêm `import` hay đoạn chèn mới vào `guest.html` / `admin.html` để đưa nội dung vào trang. Bài "Đọc màu & chọn màu theo cảm giác" đã nằm trong `published/main` (khối `<script id="kf-reading-lesson-v1">`). File `color-reading.js` đã gỡ: không tạo lại.
+- Repo chỉ giữ mã của cổng: trang đăng nhập/quản trị/học viên, bộ nhớ đệm, edge function, migration. `color-curriculum.js` và `color-design.js` là mã công cụ và định dạng: không đưa chữ bài học vào đó.
+- Khối script hoặc style tự thêm vào `published/main` phải có `id` riêng dạng `kf-<tên>-v<số>`, đặt trước `</body>`. Khi sửa, thay đúng khối đó; kiểm md5 của khối cũ trước khi thay và của khối mới sau khi thay.
+- Trước khi sửa một đoạn, kiểm xem đoạn đó có bản trong `snapshot_entries` không. Bản `indexed` được hiển thị, nên nếu có thì phải sửa cả bản `indexed` lẫn `local`. Chỉ đổi đúng phần cần đổi, giữ nguyên phần người dùng tự soạn, và sao lưu trước.
+- Bản tải về, bản nháp, ảnh chụp thử để ở thư mục tạm **ngoài** repo. Xong việc, `git status` phải sạch nếu không có thay đổi mã cổng.
+
+## Không để lại rác
+
+- Bảng tạm (ví dụ `public.kf_tmp_*`) và hàm tạm phải `drop` ngay trong phiên làm việc. Cuối việc, chạy truy vấn kiểm tra `public` và `kf_modular` không còn bảng hay hàm tạm.
+- Trong `kf_content` chỉ tạo khóa `backup/...`; không tạo khóa thử nghiệm. Mỗi lần đăng chỉ một bản sao lưu, tên `backup/import-main-<YYYYMMDD>-<mô tả>`, kèm `backup/snapshot-<YYYYMMDD>-<mô tả>` nếu có sửa snapshot. Không tự xóa bản sao lưu cũ.
+- Không tạo `snapshot_entries` thử nghiệm, không bấm lưu thử trên trang quản trị thật. Muốn kiểm tra chức năng lưu thì chạy thử cục bộ (Playwright, dữ liệu giả).
+- Không để lại trong nội dung trang các đoạn mã chết, CSS trùng, khối cũ đã thay thế hoặc chú thích kỹ thuật.
+- Không tải lại toàn bộ `published/main` nhiều lần (giới hạn egress). Kiểm tra trên máy chủ bằng truy vấn SQL (md5, `position`, đếm chuỗi) thay vì tải cả trang.
+
+## Thuật ngữ màu thống nhất
+
+- Dùng **"độ bão hòa"** cho mức rõ sắc của màu, chia các mức: rực, vừa, dịu, trầm. Không dùng "độ thuần", "độ thuần sắc" hay "độ rực" như một thuật ngữ riêng.
+- Số đo trong hồ sơ màu: C* (gần với cảm nhận của mắt) và HSL % (số của màn hình). Khi hai số lệch nhau, tin C* và mẫu thật.
+- Các tỷ lệ như 60/30/10 chỉ là tỷ lệ tham khảo, không phải quy tắc. Ô màu HEX là màu đại diện trên màn hình, không phải màu vật liệu thật.
+
 ## Yêu cầu nội dung và trình bày (bắt buộc)
 
 1. **Nội dung:** chuyên sâu, đúng thực tế nghề hoa và decor ở Việt Nam. Được viết lại hoặc bổ sung khi cần. Không bịa số liệu; số nào chưa chắc phải nói rõ để người dùng tự kiểm.
