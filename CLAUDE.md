@@ -49,8 +49,9 @@ Hướng dẫn cho Claude khi làm việc với repo này. Trả lời người 
 
 ## Thuật ngữ màu thống nhất
 
-- Dùng **"độ bão hòa"** cho mức rõ sắc của màu, chia các mức: rực, vừa, dịu, trầm. Không dùng "độ thuần", "độ thuần sắc" hay "độ rực" như một thuật ngữ riêng.
-- Số đo trong hồ sơ màu: C* (gần với cảm nhận của mắt) và HSL % (số của màn hình). Khi hai số lệch nhau, tin C* và mẫu thật.
+- **Hồ sơ màu có số CIELAB:** ghi **"Chroma (C\*ab)"**, không gọi số C\* là "độ bão hòa". Số HSL % ghi kèm trong ngoặc là Saturation của màn hình. Khi hai số lệch nhau, tin C\*ab và mẫu thật.
+- **Bài lý thuyết màu:** phân biệt rõ Chroma (màu cách xám cùng độ sáng bao xa, Munsell Chroma / CIELAB C\*ab) và Saturation, tức **"độ bão hòa"** (mức rõ sắc so với độ sáng của chính màu, S% của HSL). Hai số không đổi qua lại được.
+- **Hướng dẫn thực hành:** dùng cách nói dễ hiểu: làm màu rực hơn / dịu hơn / sáng hơn / tối hơn, tăng hoặc giảm độ rực. Gọi mức bằng các từ: rực, vừa, dịu, trầm. Không dùng "độ thuần" hay "độ thuần sắc".
 - Các tỷ lệ như 60/30/10 chỉ là tỷ lệ tham khảo, không phải quy tắc. Ô màu HEX là màu đại diện trên màn hình, không phải màu vật liệu thật.
 
 ## Yêu cầu nội dung và trình bày (bắt buộc)
