@@ -29,7 +29,7 @@ import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 import {captureLocalSnapshot,downloadSnapshotFile} from "./supabase/kim-flora-sync.js";
 import {colorCurriculumScript, applyPaletteToneFilter, paletteToneFilterScript, savedPaletteLibraryScript} from "./color-curriculum.js?v=palette-library-2";
 import {colorDesignScript} from "./color-design.js?v=design-2";
-import {readCached} from "./kf-content-cache.js?v=1";
+import {readCached,clearContentCache} from "./kf-content-cache.js?v=2";
 const url="https://kqoyujqlkanwpdedqljr.supabase.co";
 const key="sb_publishable_jgSqB-1vyxcnojsbKJ3Tmg_8PsoZrvX";
 const client=createClient(url,key,{auth:{detectSessionInUrl:false}});
@@ -56,42 +56,6 @@ function forgetGuestSession(clearCache=false){
  guestSession=null;
  try{sessionStorage.removeItem(guestSessionKey);}catch(_){}
  try{localStorage.removeItem(guestSessionKey);}catch(_){}
-}
-// Cache published content in IndexedDB to save Supabase egress. The server only
-// returns the full document when its version differs from the cached one.
-const KF_CONTENT_CACHE_DB="kf-content-cache-v1";
-const KF_CONTENT_KEYS=["published/main","published/snapshot"];
-function contentCacheIO(mode,key,record){
- return new Promise(resolve=>{
-  let open;
-  try{open=indexedDB.open(KF_CONTENT_CACHE_DB,1);}catch(_){resolve(null);return;}
-  open.onupgradeneeded=()=>open.result.createObjectStore("items");
-  open.onerror=()=>resolve(null);
-  open.onsuccess=()=>{
-   const db=open.result;
-   try{
-    const tx=db.transaction("items",mode==="get"?"readonly":"readwrite"),store=tx.objectStore("items");
-    const req=mode==="get"?store.get(key):mode==="put"?store.put(record,key):store.delete(key);
-    tx.oncomplete=()=>{db.close();resolve(mode==="get"?req.result??null:null);};
-    tx.onabort=tx.onerror=()=>{db.close();resolve(null);};
-   }catch(_){db.close();resolve(null);}
-  };
- });
-}
-// fetcher(have) must return the API response: {value,version} or {unchanged:true,version}.
-async function cachedRead(cacheKey,fetcher){
- const cached=await contentCacheIO("get",cacheKey);
- const have=typeof cached?.version==="string"?cached.version:undefined;
- let result=await fetcher(have);
- if(result?.unchanged){
-  if(cached&&result.version===cached.version)return {value:cached.value,version:cached.version};
-  result=await fetcher(undefined);
- }
- if(typeof result?.version==="string")await contentCacheIO("put",cacheKey,{version:result.version,value:result.value??null});
- return result;
-}
-function clearContentCache(){
- return Promise.all(KF_CONTENT_KEYS.map(key=>contentCacheIO("delete","public:"+key)));
 }
 let adminSession=null,currentFrame=null,visibleText="",editorSnapshot=null,guestSnapshot=null;
 const say=t=>$("message").textContent=t;
@@ -380,8 +344,8 @@ $("guestLogin").onsubmit=async e=>{
 async function loadGuestContent(){
  const access={session:guestSession,device:guestDevice()};
  const [main,snapshot]=await Promise.all([
-  cachedRead("public:published/main",have=>api("guest-read",{...access,key:"published/main",have})),
-  cachedRead("public:published/snapshot",have=>api("guest-read",{...access,key:"published/snapshot",have}))
+  readCached(extra=>api("guest-read",{...access,key:"published/main",...extra}),"published/main"),
+  readCached(extra=>api("guest-read",{...access,key:"published/snapshot",...extra}),"published/snapshot")
  ]);
  showContent(main?.html||"",{readOnly:true,snapshot});
 }
@@ -660,11 +624,11 @@ async function loadMemberContent(){
  say("Đang tải tài liệu…");
  try{
   const [main,snapshot]=await Promise.all([
-   cachedRead("public:published/main",have=>memberApi("member-read",{key:"published/main",have})),
-   cachedRead("public:published/snapshot",have=>memberApi("member-read",{key:"published/snapshot",have}))
+   readCached(extra=>memberApi("member-read",{key:"published/main",...extra}),"published/main"),
+   readCached(extra=>memberApi("member-read",{key:"published/snapshot",...extra}),"published/snapshot")
   ]);
   $("memberPanel").classList.add("hidden");
-  showContent(main.value?.html||"",{readOnly:true,snapshot:snapshot.value});
+  showContent(main?.html||"",{readOnly:true,snapshot});
   $("openMemberAccount").classList.remove("hidden");
   say("");
  }catch(e){
