@@ -2,13 +2,20 @@
 // - Nội dung chỉ tải lại khi máy chủ báo có phiên bản mới.
 // - Ảnh được tải riêng theo mã băm và giữ lại, mỗi ảnh chỉ tải một lần.
 // Mọi lỗi của bộ nhớ đệm đều quay về cách tải đầy đủ như trước.
-const DB_NAME = "kf-content-cache-v1";
+// Tên v1 từng bị trang học viên và trang quản trị dùng với kho khác nhau, làm hỏng bộ nhớ đệm.
+const DB_NAME = "kf-content-cache-v2";
+const OLD_DB_NAMES = ["kf-content-cache-v1"];
 const TOKEN_RE = /kfimg:([0-9a-f]{32})/g;
 const SAFE_URI_RE = /^data:image\/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/;
 let dbPromise = null;
 
+function dropOldDbs() {
+  try { for (const name of OLD_DB_NAMES) indexedDB.deleteDatabase(name); } catch (_) {}
+}
+
 function openDb() {
   if (dbPromise) return dbPromise;
+  dropOldDbs();
   dbPromise = new Promise((resolve, reject) => {
     if (!("indexedDB" in self)) { reject(new Error("no indexedDB")); return; }
     const request = indexedDB.open(DB_NAME, 1);
@@ -105,6 +112,7 @@ export async function readCached(call, key) {
 }
 
 export async function clearContentCache() {
+  dropOldDbs();
   try {
     if (dbPromise) { const db = await dbPromise.catch(() => null); db?.close(); dbPromise = null; }
     await new Promise(resolve => {
