@@ -679,6 +679,8 @@ new MutationObserver(()=>{if(editor&&(!editor.isConnected||!editor.isContentEdit
  const dropdownStyle=`<style>
 .kf-dropdown-nav{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:6px}
 .header .header-actions.kf-dropdown-source{display:none!important}
+.header .header-actions:not(.kf-dropdown-source){visibility:hidden;max-height:0;animation:kf-nav-fallback 0s 8s forwards}
+@keyframes kf-nav-fallback{to{visibility:visible;max-height:none}}
 .kf-dropdown{position:relative}
 .kf-dropdown summary{list-style:none;cursor:pointer;padding:8px 11px;border-radius:8px;color:#1e1b4b;font-size:13px;font-weight:750;white-space:nowrap}
 .kf-dropdown summary::-webkit-details-marker{display:none}
@@ -860,6 +862,9 @@ function showContent(value,{readOnly=true,snapshot=null}={}){
 async function loadAdminStudio(session){
  say("Đang tải tài liệu…");
  let html;
+ // Tải song song bài học và dữ liệu chỉnh sửa, chỉ dựng khung một lần.
+ const snapshotRead=initializeAdminSnapshot(session.access_token);
+ snapshotRead.catch(()=>{});
  try{
   html=(await adminCachedRead("published/main"))?.html;
  }catch(error){
@@ -877,12 +882,13 @@ async function loadAdminStudio(session){
   $("kfQuickBackup").classList.add("hidden");
  }
  say("Đang tải dữ liệu chỉnh sửa…");
+ // Chỉ mở bản xem tạm khi mạng rất chậm: mỗi lần dựng khung là tải lại cả trang bài học.
  const previewTimer=setTimeout(()=>{
   try{showPreview();say("Đang xem tài liệu. Dữ liệu chỉnh sửa vẫn đang tải…");}
   catch(error){console.warn("Studio preview",error);}
- },2000);
+ },15000);
  try{
-  editorSnapshot=await initializeAdminSnapshot(session.access_token);
+  editorSnapshot=await snapshotRead;
   try{await loadDrafts();}catch(error){console.warn("Optional drafts unavailable",error);}
  }catch(error){
   console.warn("Restore admin editing data",error);
