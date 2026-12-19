@@ -20,8 +20,10 @@
 <section id="adminPanel" class="card hidden"><header><h2>Cài đặt tài khoản</h2><button id="returnToLessons" type="button" class="secondary">← Quay lại tài liệu</button></header><hr><h3>Đổi mật khẩu quản trị</h3><label for="adminNewPassword">Mật khẩu quản trị mới</label><input id="adminNewPassword" type="password" minlength="12" autocomplete="new-password" placeholder="Tối thiểu 12 ký tự"><button id="changeAdminPassword" class="secondary">Đổi mật khẩu quản trị</button><hr><h3>Xuất bản thay đổi</h3><p>Chỉnh sửa trong khung tài liệu, sau đó bấm Xuất bản để đồng bộ cho học viên. Nên sao lưu bản JSON trước khi xuất bản.</p><button id="kfRecoverComposition" type="button" class="secondary">Sao chép bài Bố cục đã sửa từ website vào quản trị</button><span id="kfRecoverInfo" role="status"></span> <label for="kfImportHtmlFile" style="font-size:13px;font-weight:700;display:block;margin-top:14px">Nhập file index.html mới từ Kim Flora Studio</label><input id="kfImportHtmlFile" type="file" accept=".html,.htm,text/html" style="max-width:100%;margin:6px 0"><button id="kfImportHtml" type="button" class="secondary">Sao chép HTML vào trang quản trị</button><button id="kfBackup" class="secondary">Tải bản sao lưu JSON</button><button id="kfPublish">Xuất bản chỉnh sửa</button></section>
 <section id="memberPanel" class="card hidden" aria-labelledby="memberTitle"><header><h2 id="memberTitle">Tài khoản thành viên</h2><button id="memberLogout" type="button" class="secondary">Đăng xuất</button></header>
 <p id="memberSummary"></p>
-<div class="member-plan"><div><h3 id="planName">Gói 1 năm</h3><p id="planPrice"></p><p class="plan-perks">Xem toàn bộ bài học và dùng mọi công cụ phối màu trong 365 ngày. Gia hạn trước ngày hết hạn được cộng nối tiếp, không mất ngày.</p></div><div class="member-plan-actions"><button id="memberCheckout" type="button">Thanh toán gói 1 năm</button><button id="memberOpenLessons" type="button" class="secondary hidden">Vào xem tài liệu</button></div></div>
+<div id="planChoices" class="plan-choices hidden" role="radiogroup" aria-label="Chọn gói"></div>
+<div class="member-plan"><div><h3 id="planName">Gói thành viên</h3><p id="planPrice"></p><p id="planPerks" class="plan-perks">Xem toàn bộ bài học và dùng mọi công cụ phối màu. Gia hạn trước ngày hết hạn được cộng nối tiếp, không mất ngày.</p></div><div class="member-plan-actions"><button id="memberCheckout" type="button">Thanh toán</button><button id="memberOpenLessons" type="button" class="secondary hidden">Vào xem tài liệu</button></div></div>
 <div id="payBox" class="pay-box hidden"><img id="payQr" alt="Mã QR chuyển khoản" width="260" height="260"><div class="pay-info"><h3>Quét mã QR bằng ứng dụng ngân hàng</h3><table class="pay-table"><tbody><tr><th>Ngân hàng</th><td id="payBank"></td></tr><tr><th>Số tài khoản</th><td><span id="payAccount"></span> <button type="button" class="copy-button" data-copy="payAccount">Chép</button></td></tr><tr><th>Chủ tài khoản</th><td id="payName"></td></tr><tr><th>Số tiền</th><td><strong id="payAmount"></strong></td></tr><tr><th>Nội dung</th><td><strong id="payCode"></strong> <button type="button" class="copy-button" data-copy="payCode">Chép</button></td></tr></tbody></table><p class="pay-note">Giữ nguyên số tiền và nội dung chuyển khoản. Tài khoản tự mở trong vài phút sau khi tiền vào; trang này tự cập nhật.</p><p id="payWaiting" class="pay-waiting" role="status">Đang chờ thanh toán…</p></div></div>
+<div id="memberHistoryBlock" class="member-history hidden"><h3>Lịch sử thanh toán</h3><div id="memberHistory"></div></div>
 <hr><h3>Đổi mật khẩu</h3><label for="memberChangePassword">Mật khẩu mới</label><input id="memberChangePassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự"><div><button id="memberChangePasswordButton" type="button" class="secondary">Đổi mật khẩu</button></div></section>
 </main>
 <script type="module">
@@ -514,7 +516,17 @@ if(!adminMode&&guestSession){
 // ===== Thành viên trả phí =====
 // Tắt thanh toán trực tuyến cho tới khi SePay được kết nối; Kim Flora kích hoạt gói trong trang quản trị.
 const KF_ONLINE_PAYMENT=false;
-let memberSession=null,memberState=null,memberPollTimer=null,memberPollUntil=0,memberUser=null;
+let memberSession=null,memberState=null,memberPollTimer=null,memberPollUntil=0,memberUser=null,memberPlanId="";
+const tierName={basic:"Cơ bản",pro:"Chuyên nghiệp"};
+const durationText=d=>d===30?"1 tháng":d===365?"1 năm":d+" ngày";
+function selectedPlan(st){
+ const plans=st.plans||[];
+ return plans.find(p=>p.id===memberPlanId)||plans.find(p=>p.id===st.order?.plan_id)||plans.find(p=>st.active&&p.tier===st.tier)||st.plan||plans[0]||null;
+}
+function planPerks(plan){
+ const days=plan?" trong "+durationText(plan.duration_days):"";
+ return "Xem toàn bộ bài học và dùng mọi công cụ phối màu"+days+"."+(plan?.tier==="pro"?" Bảng màu bạn lưu được giữ trên tài khoản, đăng nhập máy khác vẫn còn.":"")+" Gia hạn trước ngày hết hạn được cộng nối tiếp, không mất ngày.";
+}
 const vnd=n=>new Intl.NumberFormat("vi-VN").format(n)+" đ";
 const memberDate=new Intl.DateTimeFormat("vi-VN",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Asia/Ho_Chi_Minh"});
 const memberPageUrl=new URL("guest.html",location.href).href;
@@ -567,12 +579,26 @@ function renderMember(){
  $("memberSummary").textContent=st.active
   ?email+" · Gói còn hạn đến "+memberDate.format(exp)+"."
   :email+(exp?" · Gói đã hết hạn ngày "+memberDate.format(exp)+". Gia hạn để tiếp tục xem tài liệu.":" · Tài khoản chưa có gói. "+(KF_ONLINE_PAYMENT?"Thanh toán để mở toàn bộ tài liệu.":"Liên hệ Kim Flora để được kích hoạt gói."));
- const plan=st.plan,ready=KF_ONLINE_PAYMENT&&!!(plan&&plan.price_vnd&&st.bank);
- $("planName").textContent=plan?.name||"Gói 1 năm";
+ const plan=selectedPlan(st),ready=KF_ONLINE_PAYMENT&&!!(plan&&plan.price_vnd&&st.bank);
+ if(plan)memberPlanId=plan.id;
+ const plans=st.plans||[],choices=$("planChoices");
+ choices.classList.toggle("hidden",!(KF_ONLINE_PAYMENT&&plans.length>1));
+ if(KF_ONLINE_PAYMENT&&plans.length>1){
+  choices.replaceChildren(...plans.map(p=>{
+   const label=document.createElement("label"),input=document.createElement("input"),name=document.createElement("span"),price=document.createElement("strong");
+   label.className="plan-choice";
+   Object.assign(input,{type:"radio",name:"memberPlan",value:p.id,checked:p.id===memberPlanId});
+   input.onchange=()=>{memberPlanId=p.id;renderMember();};
+   name.textContent=p.name;price.textContent=vnd(p.price_vnd);
+   label.append(input,name,price);return label;
+  }));
+ }
+ $("planName").textContent=plan?.name||"Gói thành viên";
+ $("planPerks").textContent=planPerks(plan);
  $("planPrice").textContent=ready?vnd(plan.price_vnd)+" / "+plan.duration_days+" ngày":KF_ONLINE_PAYMENT?"Kim Flora đang cập nhật bảng giá. Vui lòng quay lại sau.":"Thanh toán trực tuyến sắp mở. Vui lòng liên hệ Kim Flora để được kích hoạt gói.";
  $("memberCheckout").disabled=!ready;
  $("memberCheckout").classList.toggle("hidden",!KF_ONLINE_PAYMENT);
- $("memberCheckout").textContent=st.active?"Gia hạn thêm 1 năm":"Thanh toán gói 1 năm";
+ $("memberCheckout").textContent=plan?(st.active&&st.tier===plan.tier?"Gia hạn thêm "+durationText(plan.duration_days):"Thanh toán "+plan.name):"Thanh toán";
  $("memberOpenLessons").classList.toggle("hidden",!st.active);
  const order=KF_ONLINE_PAYMENT?st.order:null;
  $("payBox").classList.toggle("hidden",!(order&&st.bank));
@@ -604,6 +630,7 @@ function startMemberPoll(){
    if((memberState?.expires_at||"")!==before&&memberState?.active){
     stopMemberPoll();
     $("payBox").classList.add("hidden");
+    void loadMemberHistory();
     say("Đã nhận thanh toán. Gói của bạn còn hạn đến "+memberDate.format(new Date(memberState.expires_at))+".");
    }
   }catch(_){}
@@ -615,6 +642,28 @@ function showMemberPanel(){
  $("memberPanel").classList.remove("hidden");
  window.scrollTo({top:0,behavior:"instant"});
  renderMember();
+ void loadMemberHistory();
+}
+async function loadMemberHistory(){
+ const block=$("memberHistoryBlock");
+ try{
+  const {data,error}=await memberClient.rpc("kf_member_history");
+  if(error)throw error;
+  const rows=Array.isArray(data)?data:[];
+  block.classList.toggle("hidden",!rows.length);
+  if(!rows.length)return;
+  const table=document.createElement("table");table.className="pay-table history-table";
+  const head=table.createTHead().insertRow();
+  for(const h of ["Ngày","Gói","Số tiền","Mã đơn"]){const th=document.createElement("th");th.textContent=h;head.append(th);}
+  const body=table.createTBody();
+  for(const r of rows){
+   const tr=body.insertRow();
+   for(const [label,v] of [["Ngày",r.paid_at?memberDate.format(new Date(r.paid_at)):""],["Gói",r.plan_name||tierName[r.tier]||""],["Số tiền",vnd(r.amount_vnd)],["Mã đơn",r.code]]){
+    const td=tr.insertCell();td.dataset.label=label;td.textContent=v;
+   }
+  }
+  $("memberHistory").replaceChildren(table);
+ }catch(_){block.classList.add("hidden");}
 }
 function closeMemberContent(){
  $("viewer").replaceChildren();currentFrame=null;
@@ -717,13 +766,13 @@ $("memberRecovery").onsubmit=async e=>{
 $("memberCheckout").onclick=async()=>{
  const b=$("memberCheckout");if(b.disabled)return;b.disabled=true;
  try{
-  const {data,error}=await memberClient.rpc("kf_member_checkout",{p_plan:"nam"});
+  const {data,error}=await memberClient.rpc("kf_member_checkout",{p_plan:selectedPlan(memberState||{})?.id||""});
   if(error)throw error;
   memberState=data;renderMember();
   $("payBox").scrollIntoView({behavior:"smooth",block:"start"});
   say("");
  }catch(err){say(memberError(err));}
- finally{b.disabled=!(memberState?.plan?.price_vnd&&memberState?.bank);}
+ finally{b.disabled=!(selectedPlan(memberState||{})?.price_vnd&&memberState?.bank);}
 };
 $("memberOpenLessons").onclick=()=>void loadMemberContent();
 $("openMemberAccount").onclick=async()=>{
