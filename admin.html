@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kim Flora · Quản trị</title>
 <script>(function(){try{if(localStorage.getItem("sb-kqoyujqlkanwpdedqljr-auth-token")&&!/type=recovery/.test(location.hash)&&(function(n){return !n||Date.now()-n<216e5})(Number(localStorage.getItem("kf-admin-last-activity-v1")))){var d=document.documentElement;d.classList.add("kf-restoring");setTimeout(function(){d.classList.remove("kf-restoring")},30000)}}catch(e){}})();</script>
-<link rel="stylesheet" href="./portal.css?v=admin-member-1"><style>html.kf-restoring #loginPanel{display:none!important}html:not(.kf-restoring) #restoreNotice{display:none}#restoreNotice{max-width:30rem;margin-inline:auto;text-align:center}</style></head>
+<link rel="stylesheet" href="./portal.css?v=bank-1"><style>html.kf-restoring #loginPanel{display:none!important}html:not(.kf-restoring) #restoreNotice{display:none}#restoreNotice{max-width:30rem;margin-inline:auto;text-align:center}</style></head>
 <body><main class="wrap"><header class="site-header"><h1 class="portal-brand" aria-label="Kim Flora Studio"><span class="portal-flower" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="portal-wordmark">Kim <em>Flora</em></span><span class="portal-signature">Studio<small>Màu sắc nở hoa</small></span></h1><nav><a class="portal-link" href="./guest.html">Cổng học viên</a></nav></header>
 <section class="card" id="restoreNotice" role="status"><p>Đang mở lại phiên làm việc…</p></section>
 <section class="card" id="loginPanel" aria-labelledby="loginTitle"><h2 id="loginTitle">Đăng nhập quản trị</h2>
@@ -23,12 +23,13 @@
 <details class="billing-block" id="billingSettingsBlock"><summary>Giá gói và tài khoản nhận tiền</summary>
 <form id="billingSettings" class="billing-form">
 <fieldset id="billingPrices" class="billing-prices"><legend>Giá từng gói (đồng). Để trống là gói đó chưa bán.</legend></fieldset>
-<label for="billingBank">Mã ngân hàng (theo SePay)</label><input id="billingBank" list="billingBankList" maxlength="20" placeholder="Ví dụ: MBBank, Vietcombank, ACB"><datalist id="billingBankList"><option value="MBBank"><option value="Vietcombank"><option value="ACB"><option value="Techcombank"><option value="VPBank"><option value="TPBank"><option value="BIDV"><option value="VietinBank"><option value="Sacombank"><option value="OCB"><option value="MSB"><option value="KienLongBank"></datalist>
+<label for="billingBank">Ngân hàng nhận tiền (viết liền, không dấu)</label><input id="billingBank" list="billingBankList" maxlength="20" placeholder="Ví dụ: MBBank, Vietcombank, ACB"><datalist id="billingBankList"><option value="MBBank"><option value="Vietcombank"><option value="ACB"><option value="Techcombank"><option value="VPBank"><option value="TPBank"><option value="BIDV"><option value="VietinBank"><option value="Sacombank"><option value="OCB"><option value="MSB"><option value="KienLongBank"></datalist>
 <label for="billingAccount">Số tài khoản nhận tiền</label><input id="billingAccount" maxlength="30" inputmode="numeric" autocomplete="off">
 <label for="billingName">Tên chủ tài khoản</label><input id="billingName" maxlength="80" autocomplete="off">
 <button id="billingSave" type="submit">Lưu cài đặt bán hàng</button><p id="billingSaveStatus" class="billing-note" role="status"></p>
 </form></details>
-<h4 class="billing-h">Giao dịch cần xử lý</h4><div id="billingUnmatched" class="billing-table-wrap"></div>
+<h4 class="billing-h">Đơn chờ xác nhận chuyển khoản</h4><div id="billingOrders" class="billing-table-wrap"></div>
+<div id="billingUnmatchedBlock" class="hidden"><h4 class="billing-h">Giao dịch cần xử lý</h4><div id="billingUnmatched" class="billing-table-wrap"></div></div>
 <h4 class="billing-h">Doanh thu 12 tháng</h4><div id="billingMonths" class="billing-table-wrap"></div>
 <h4 class="billing-h">Giao dịch gần đây</h4><div id="billingPayments" class="billing-table-wrap"></div>
 <h4 class="billing-h">Thành viên</h4>
@@ -1077,7 +1078,7 @@ function renderBilling(){
  const renewRate=st.due_members>0?Math.round(100*st.renewed_members/st.due_members)+"%":"Chưa có dữ liệu";
  const tiles=[["Thành viên đang còn hạn",st.members_active],["Tài khoản đã đăng ký",st.members_total],["Hết hạn trong 30 ngày",st.expiring_30d],
   ["Doanh thu tháng này",billVnd(st.revenue_month)],["Tổng doanh thu",billVnd(st.revenue_total)],["Đơn thanh toán tháng này",st.orders_paid_month],
-  ["Tỷ lệ gia hạn",renewRate],["Giao dịch cần xử lý",st.unmatched]];
+  ["Tỷ lệ gia hạn",renewRate],["Đơn chờ xác nhận",(d.pending_orders||[]).filter(o=>o.status==="pending").length]];
  $("billingStats").replaceChildren(...tiles.map(([k,v])=>{const t=document.createElement("div");t.className="billing-tile";const b=document.createElement("strong");b.textContent=v;const s=document.createElement("span");s.textContent=k;t.append(b,s);return t;}));
  const set=d.settings||{};
  if(!$("billingSettings").contains(document.activeElement)){
@@ -1094,6 +1095,21 @@ function renderBilling(){
  if(!(d.plans||[]).some(pl=>pl.price_vnd)||!set.bank_code||!set.account_number)$("billingSettingsBlock").open=true;
  const payments=d.payments||[];
  const statusText={matched:"Tự động khớp",manual:"Đã xác nhận tay",unmatched:"Cần xử lý"};
+ $("billingOrders").replaceChildren(billTable(["Thời gian","Thành viên","Gói","Số tiền","Nội dung CK","Xử lý"],
+  (d.pending_orders||[]).map(o=>tr=>{
+   const login=emailToLogin(o.email);
+   billCell(tr,"Thời gian",billTime.format(new Date(o.created_at)));billCell(tr,"Thành viên",login);
+   billCell(tr,"Gói",(o.plan_name||"")+(o.is_renewal?" (gia hạn)":""));billCell(tr,"Số tiền",billVnd(o.amount_vnd));
+   billCell(tr,"Nội dung CK",o.code+(o.status==="cancelled"?" · khách đã hủy":""));
+   const box=document.createElement("div");box.className="billing-actions";
+   box.append(billButton("Đã nhận tiền, mở gói",async()=>{
+    if(!confirm("Xác nhận đã nhận "+billVnd(o.amount_vnd)+" từ "+login+" (nội dung "+o.code+") và mở gói "+o.plan_name+"?"))return;
+    const result=await billingRpc("kf_admin_confirm_order",{p_order_code:o.code});
+    say("Đã mở gói cho "+login+", hạn đến "+billDate.format(new Date(result.expires_at))+".");await loadBilling();
+   },false));
+   billCell(tr,"Xử lý",box);
+  }),"Chưa có đơn nào chờ xác nhận."));
+ $("billingUnmatchedBlock").classList.toggle("hidden",!payments.some(p=>p.status==="unmatched"));
  $("billingUnmatched").replaceChildren(billTable(["Thời gian","Số tiền","Nội dung chuyển khoản","Lý do","Xử lý"],
   payments.filter(p=>p.status==="unmatched").map(p=>tr=>{
    billCell(tr,"Thời gian",billTime.format(new Date(p.received_at)));billCell(tr,"Số tiền",billVnd(p.amount_vnd));
@@ -1117,7 +1133,7 @@ function renderBilling(){
   payments.filter(p=>p.status!=="unmatched").slice(0,30).map(p=>tr=>{
    billCell(tr,"Thời gian",billTime.format(new Date(p.received_at)));billCell(tr,"Thành viên",emailToLogin(p.email));billCell(tr,"Mã đơn",p.order_code||"");
    billCell(tr,"Số tiền",billVnd(p.amount_vnd));billCell(tr,"Trạng thái",(statusText[p.status]||p.status)+(p.note?" · "+p.note:""));
-  }),"Chưa có giao dịch."));
+  }),"Chưa có giao dịch nào."));
  renderBillingMembers();
 }
 function renderBillingMembers(){
