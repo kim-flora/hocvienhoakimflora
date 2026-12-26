@@ -364,6 +364,7 @@ button:disabled { cursor: wait; opacity: .7; }
 .billing-actions { display: flex; flex-wrap: wrap; gap: .375rem; }
 .billing-actions button { min-height: 2.25rem; padding: .375rem .625rem; font-size: .8125rem; }
 .billing-empty { margin: .25rem 0; font-size: .875rem; }
+.billing-note { margin: 0 0 .5rem; font-size: .875rem; color: var(--muted); }
 #billingMemberSearch { margin-bottom: .5rem; }
 #billingRefresh { margin-top: 1rem; }
 @media (max-width: 40rem) {

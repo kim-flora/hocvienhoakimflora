@@ -22,7 +22,7 @@
 <p id="memberSummary"></p>
 <div id="planChoices" class="plan-choices hidden" role="radiogroup" aria-label="Chọn gói"></div>
 <div class="member-plan"><div><h3 id="planName">Gói thành viên</h3><p id="planPrice"></p><p id="planPerks" class="plan-perks">Xem toàn bộ bài học và dùng mọi công cụ phối màu. Gia hạn trước ngày hết hạn được cộng nối tiếp, không mất ngày.</p></div><div class="member-plan-actions"><button id="memberCheckout" type="button">Thanh toán</button><button id="memberOpenLessons" type="button" class="secondary hidden">Vào xem tài liệu</button></div></div>
-<div id="payBox" class="pay-box hidden"><img id="payQr" alt="Mã QR chuyển khoản" width="260" height="260"><div class="pay-info"><h3>Quét mã QR bằng ứng dụng ngân hàng</h3><table class="pay-table"><tbody><tr><th>Ngân hàng</th><td id="payBank"></td></tr><tr><th>Số tài khoản</th><td><span id="payAccount"></span> <button type="button" class="copy-button" data-copy="payAccount">Chép</button></td></tr><tr><th>Chủ tài khoản</th><td id="payName"></td></tr><tr><th>Số tiền</th><td><strong id="payAmount"></strong></td></tr><tr><th>Nội dung</th><td><strong id="payCode"></strong> <button type="button" class="copy-button" data-copy="payCode">Chép</button></td></tr></tbody></table><p class="pay-note">Giữ nguyên số tiền và nội dung chuyển khoản. Tài khoản tự mở trong vài phút sau khi tiền vào; trang này tự cập nhật.</p><p id="payWaiting" class="pay-waiting" role="status">Đang chờ thanh toán…</p></div></div>
+<div id="payBox" class="pay-box hidden"><img id="payQr" alt="Mã QR chuyển khoản" width="260" height="260"><div class="pay-info"><h3>Quét mã QR bằng ứng dụng ngân hàng</h3><table class="pay-table"><tbody><tr><th>Ngân hàng</th><td id="payBank"></td></tr><tr><th>Số tài khoản</th><td><span id="payAccount"></span> <button type="button" class="copy-button" data-copy="payAccount">Chép</button></td></tr><tr><th>Chủ tài khoản</th><td id="payName"></td></tr><tr><th>Số tiền</th><td><strong id="payAmount"></strong></td></tr><tr><th>Nội dung</th><td><strong id="payCode"></strong> <button type="button" class="copy-button" data-copy="payCode">Chép</button></td></tr></tbody></table><p id="payNote" class="pay-note">Giữ nguyên số tiền và nội dung chuyển khoản. Tài khoản tự mở trong vài phút sau khi tiền vào; trang này tự cập nhật.</p><p id="payWaiting" class="pay-waiting" role="status">Đang chờ thanh toán…</p></div></div>
 <div id="memberHistoryBlock" class="member-history hidden"><h3>Lịch sử thanh toán</h3><div id="memberHistory"></div></div>
 <hr><h3>Đổi mật khẩu</h3><label for="memberChangePassword">Mật khẩu mới</label><input id="memberChangePassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự"><div><button id="memberChangePasswordButton" type="button" class="secondary">Đổi mật khẩu</button></div></section>
 </main>
@@ -515,7 +515,9 @@ if(!adminMode&&guestSession){
 
 // ===== Thành viên trả phí =====
 // Tắt thanh toán trực tuyến cho tới khi SePay được kết nối; Kim Flora kích hoạt gói trong trang quản trị.
-const KF_ONLINE_PAYMENT=false;
+const KF_ONLINE_PAYMENT=true;
+// Chưa nối SePay: Kim Flora xác nhận chuyển khoản bằng tay trong trang quản trị.
+const KF_MANUAL_CONFIRM=true;
 let memberSession=null,memberState=null,memberPollTimer=null,memberPollUntil=0,memberUser=null,memberPlanId="";
 const tierName={basic:"Cơ bản",pro:"Chuyên nghiệp"};
 const durationText=d=>d===30?"1 tháng":d===365?"1 năm":d+" ngày";
@@ -611,6 +613,10 @@ function renderMember(){
   $("payName").textContent=st.bank.account_name||"";
   $("payAmount").textContent=vnd(order.amount_vnd);
   $("payCode").textContent=order.code;
+  if(KF_MANUAL_CONFIRM){
+   $("payNote").textContent="Giữ nguyên số tiền và nội dung chuyển khoản. Sau khi nhận được tiền, Kim Flora sẽ mở gói cho bạn; trang này tự cập nhật, hoặc bạn đăng nhập lại để xem.";
+   $("payWaiting").textContent="Đang chờ Kim Flora xác nhận chuyển khoản…";
+  }
   startMemberPoll();
  }else stopMemberPoll();
 }

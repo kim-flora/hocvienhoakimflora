@@ -28,6 +28,7 @@
 <label for="billingName">Tên chủ tài khoản</label><input id="billingName" maxlength="80" autocomplete="off">
 <button id="billingSave" type="submit">Lưu cài đặt bán hàng</button>
 </form></details>
+<h4 class="billing-h">Đơn chờ xác nhận chuyển khoản</h4><p class="billing-note">Mở app ngân hàng, thấy tiền vào đúng số tiền và nội dung có mã đơn thì bấm "Đã nhận tiền". Gói của khách mở ngay.</p><div id="billingPending" class="billing-table-wrap"></div>
 <h4 class="billing-h">Giao dịch cần xử lý</h4><div id="billingUnmatched" class="billing-table-wrap"></div>
 <h4 class="billing-h">Doanh thu 12 tháng</h4><div id="billingMonths" class="billing-table-wrap"></div>
 <h4 class="billing-h">Giao dịch gần đây</h4><div id="billingPayments" class="billing-table-wrap"></div>
@@ -1037,6 +1038,19 @@ function renderBilling(){
  if(!(d.plans||[]).some(pl=>pl.price_vnd)||!set.bank_code||!set.account_number)$("billingSettingsBlock").open=true;
  const payments=d.payments||[];
  const statusText={matched:"Tự động khớp",manual:"Đã xác nhận tay",unmatched:"Cần xử lý"};
+ $("billingPending").replaceChildren(billTable(["Thời gian","Thành viên","Gói","Số tiền","Mã đơn","Xử lý"],
+  (d.pending_orders||[]).map(o=>tr=>{
+   billCell(tr,"Thời gian",billTime.format(new Date(o.created_at)));billCell(tr,"Thành viên",o.email||"");
+   billCell(tr,"Gói",(o.plan_name||"")+(o.is_renewal?" · gia hạn":""));billCell(tr,"Số tiền",billVnd(o.amount_vnd));
+   billCell(tr,"Mã đơn",o.code+(o.status==="cancelled"?" · khách đã hủy":""));
+   const box=document.createElement("div");box.className="billing-actions";
+   box.append(billButton("Đã nhận tiền",async()=>{
+    if(!confirm("Bạn đã thấy "+billVnd(o.amount_vnd)+" với nội dung "+o.code+" trong app ngân hàng?\nBấm OK để mở gói cho "+(o.email||"khách")+"."))return;
+    const r=await billingRpc("kf_admin_confirm_order",{p_order_code:o.code});
+    say("Đã mở gói cho "+(o.email||"khách")+(r?.expires_at?" đến hết ngày "+billDate.format(new Date(r.expires_at)):"")+".");await loadBilling();
+   },false));
+   billCell(tr,"Xử lý",box);
+  }),"Không có đơn nào chờ xác nhận."));
  $("billingUnmatched").replaceChildren(billTable(["Thời gian","Số tiền","Nội dung chuyển khoản","Lý do","Xử lý"],
   payments.filter(p=>p.status==="unmatched").map(p=>tr=>{
    billCell(tr,"Thời gian",billTime.format(new Date(p.received_at)));billCell(tr,"Số tiền",billVnd(p.amount_vnd));
