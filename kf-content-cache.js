@@ -8,6 +8,8 @@ const OLD_DB_NAMES = ["kf-content-cache-v1"];
 const TOKEN_RE = /kfimg:([0-9a-f]{32})/g;
 const SAFE_URI_RE = /^data:image\/[A-Za-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/;
 let dbPromise = null;
+const OPEN_TIMEOUT_MS = 3000;
+let dbUnavailable = false; // đã quá hạn một lần: bỏ qua bộ nhớ đệm cho tới khi tải lại trang
 
 function dropOldDbs() {
   try { for (const name of OLD_DB_NAMES) indexedDB.deleteDatabase(name); } catch (_) {}
@@ -15,19 +17,32 @@ function dropOldDbs() {
 
 function openDb() {
   if (dbPromise) return dbPromise;
+  if (dbUnavailable) return Promise.reject(new Error("indexedDB unavailable"));
   dropOldDbs();
   dbPromise = new Promise((resolve, reject) => {
     if (!("indexedDB" in self)) { reject(new Error("no indexedDB")); return; }
+    let settled = false;
+    // Mở kho có thể bị treo (ví dụ một thẻ khác đang xóa bộ nhớ đệm): quá hạn thì tải thẳng từ máy chủ.
+    const timer = setTimeout(() => { settled = true; dbUnavailable = true; reject(new Error("indexedDB timeout")); }, OPEN_TIMEOUT_MS);
     const request = indexedDB.open(DB_NAME, 1);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains("docs")) db.createObjectStore("docs");
       if (!db.objectStoreNames.contains("imgs")) db.createObjectStore("imgs");
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error("indexedDB blocked"));
-  }).catch(error => { dbPromise = null; throw error; });
+    request.onsuccess = () => {
+      const db = request.result;
+      // Nhường kho khi thẻ khác cần xóa hoặc nâng cấp, để thẻ đó không bị chờ mãi.
+      db.onversionchange = () => { db.close(); if (dbPromise === opened) dbPromise = null; };
+      clearTimeout(timer);
+      if (settled) { db.close(); return; }
+      settled = true;
+      resolve(db);
+    };
+    request.onerror = () => { clearTimeout(timer); settled = true; reject(request.error); };
+    request.onblocked = () => { clearTimeout(timer); settled = true; reject(new Error("indexedDB blocked")); };
+  }).catch(error => { if (dbPromise === opened) dbPromise = null; throw error; });
+  const opened = dbPromise;
   return dbPromise;
 }
 
