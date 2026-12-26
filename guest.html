@@ -582,8 +582,8 @@ function renderMember(){
  const plan=selectedPlan(st),ready=KF_ONLINE_PAYMENT&&!!(plan&&plan.price_vnd&&st.bank);
  if(plan)memberPlanId=plan.id;
  const plans=st.plans||[],choices=$("planChoices");
- choices.classList.toggle("hidden",!(KF_ONLINE_PAYMENT&&plans.length>1));
- if(KF_ONLINE_PAYMENT&&plans.length>1){
+ choices.classList.toggle("hidden",plans.length<2);
+ if(plans.length>1){
   choices.replaceChildren(...plans.map(p=>{
    const label=document.createElement("label"),input=document.createElement("input"),name=document.createElement("span"),price=document.createElement("strong");
    label.className="plan-choice";
@@ -594,8 +594,8 @@ function renderMember(){
   }));
  }
  $("planName").textContent=plan?.name||"Gói thành viên";
- $("planPerks").textContent=planPerks(plan);
- $("planPrice").textContent=ready?vnd(plan.price_vnd)+" / "+plan.duration_days+" ngày":KF_ONLINE_PAYMENT?"Kim Flora đang cập nhật bảng giá. Vui lòng quay lại sau.":"Thanh toán trực tuyến sắp mở. Vui lòng liên hệ Kim Flora để được kích hoạt gói.";
+ $("planPerks").textContent=planPerks(plan)+(KF_ONLINE_PAYMENT?"":" Liên hệ Kim Flora để đăng ký và kích hoạt gói.");
+ $("planPrice").textContent=plan?.price_vnd?vnd(plan.price_vnd)+" / "+durationText(plan.duration_days):"Kim Flora đang cập nhật bảng giá. Vui lòng quay lại sau.";
  $("memberCheckout").disabled=!ready;
  $("memberCheckout").classList.toggle("hidden",!KF_ONLINE_PAYMENT);
  $("memberCheckout").textContent=plan?(st.active&&st.tier===plan.tier?"Gia hạn thêm "+durationText(plan.duration_days):"Thanh toán "+plan.name):"Thanh toán";
@@ -690,7 +690,7 @@ async function enterMember(session){
  memberSession=session;memberUser=session.user;
  try{await refreshMember();}catch(e){say(memberError(e));showMemberPanel();return;}
  if(memberState.active)await loadMemberContent();
- else showMemberPanel();
+ else{showMemberPanel();say("");}
 }
 async function memberSignOut(message){
  stopMemberPoll();

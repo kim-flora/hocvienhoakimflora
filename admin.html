@@ -26,7 +26,7 @@
 <label for="billingBank">Mã ngân hàng (theo SePay)</label><input id="billingBank" list="billingBankList" maxlength="20" placeholder="Ví dụ: MBBank, Vietcombank, ACB"><datalist id="billingBankList"><option value="MBBank"><option value="Vietcombank"><option value="ACB"><option value="Techcombank"><option value="VPBank"><option value="TPBank"><option value="BIDV"><option value="VietinBank"><option value="Sacombank"><option value="OCB"><option value="MSB"><option value="KienLongBank"></datalist>
 <label for="billingAccount">Số tài khoản nhận tiền</label><input id="billingAccount" maxlength="30" inputmode="numeric" autocomplete="off">
 <label for="billingName">Tên chủ tài khoản</label><input id="billingName" maxlength="80" autocomplete="off">
-<button id="billingSave" type="submit">Lưu cài đặt bán hàng</button>
+<button id="billingSave" type="submit">Lưu cài đặt bán hàng</button><p id="billingSaveStatus" class="billing-note" role="status"></p>
 </form></details>
 <h4 class="billing-h">Giao dịch cần xử lý</h4><div id="billingUnmatched" class="billing-table-wrap"></div>
 <h4 class="billing-h">Doanh thu 12 tháng</h4><div id="billingMonths" class="billing-table-wrap"></div>
@@ -63,6 +63,12 @@
 <label for="expTier">Gói</label><select id="expTier"><option value="basic">Cơ bản</option><option value="pro">Chuyên nghiệp</option></select></div>
 <p class="cred-note">Để trống ngày để khóa tài khoản ngay.</p>
 <div class="billing-actions"><button type="button" id="expSave">Lưu hạn dùng</button><button type="button" id="expCancel" class="secondary">Hủy</button></div></dialog>
+<dialog id="reauthDialog" class="cred-dialog" aria-labelledby="reauthTitle"><h3 id="reauthTitle">Đăng nhập lại để tiếp tục</h3>
+<p>Phiên quản trị đã hết. Nhập mật khẩu quản trị, thao tác đang làm sẽ được thực hiện tiếp.</p>
+<form id="reauthForm"><div class="billing-form"><label for="reauthEmail">Email quản trị</label><input id="reauthEmail" type="email" readonly autocomplete="username">
+<label for="reauthPassword">Mật khẩu quản trị</label><input id="reauthPassword" type="password" required autocomplete="current-password"></div>
+<p id="reauthStatus" class="cred-note" role="alert"></p>
+<div class="billing-actions"><button type="submit" id="reauthSubmit">Đăng nhập lại</button><button type="button" id="reauthCancel" class="secondary">Để sau</button></div></form></dialog>
 </main>
 <script type="module">
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
@@ -810,6 +816,48 @@ new MutationObserver(()=>{if(editor&&(!editor.isConnected||!editor.isContentEdit
  frame.srcdoc=html;
  return frame;
 }
+// Phiên quản trị có thể bị hủy trên máy chủ (đăng xuất ở nơi khác) trong khi trình duyệt vẫn giữ mã cũ.
+// Khi đó mở hộp đăng nhập lại tại chỗ, không tải lại trang để không mất phần đang soạn.
+function sessionEndedError(){
+ const error=new Error("Phiên đăng nhập quản trị đã hết. Hãy đăng nhập lại.");
+ error.status=401;error.sessionEnded=true;
+ return error;
+}
+let renewing=null;
+function renewAdminSession(){
+ return renewing??=(async()=>{
+  const {data,error}=await client.auth.refreshSession();
+  if(!error&&data.session){if(adminSession)adminSession=data.session;return data.session;}
+  if(error&&(error.name==="AuthRetryableFetchError"||error.status===429||error.status>=500))throw new Error("Chưa kết nối được máy chủ đăng nhập. Vui lòng thử lại.");
+  if(!currentFrame||!adminSession)throw sessionEndedError();
+  return await askAdminPassword();
+ })().finally(()=>{renewing=null;});
+}
+function askAdminPassword(){
+ return new Promise((resolve,reject)=>{
+  const dialog=$("reauthDialog"),button=$("reauthSubmit"),userId=adminSession.user.id;
+  let renewed=null;
+  $("reauthEmail").value=adminSession.user.email||"";
+  $("reauthPassword").value="";$("reauthStatus").textContent="";
+  $("reauthCancel").onclick=()=>dialog.close();
+  dialog.onclose=()=>{$("reauthPassword").value="";if(renewed)resolve(renewed);else reject(sessionEndedError());};
+  $("reauthForm").onsubmit=async event=>{
+   event.preventDefault();
+   if(button.disabled)return;
+   button.disabled=true;$("reauthStatus").textContent="Đang đăng nhập…";
+   try{
+    const {data,error}=await client.auth.signInWithPassword({email:$("reauthEmail").value,password:$("reauthPassword").value});
+    if(error)throw new Error(error.code==="invalid_credentials"||/invalid login/i.test(error.message)?"Mật khẩu chưa đúng.":error.message);
+    if(data.user.id!==userId)throw new Error("Hãy dùng đúng tài khoản quản trị đang mở.");
+    adminSession=renewed=data.session;
+    localStorage.setItem(KF_IDLE_KEY,String(Date.now()));
+    say("");dialog.close();
+   }catch(error){$("reauthStatus").textContent=error.message;}
+   finally{button.disabled=false;}
+  };
+  dialog.showModal();$("reauthPassword").focus();
+ });
+}
 async function api(action,body={},bearer=null){
  const headers={"content-type":"application/json","apikey":key};
  const timeoutMs=action==="admin-read"?90000:20000;
@@ -828,8 +876,10 @@ async function api(action,body={},bearer=null){
     throw error;
    }finally{clearTimeout(timeout);}
    if(!r.ok){
-    if(bearer&&attempt===0&&(r.status===401||r.status===403)){const {data,error}=await client.auth.refreshSession();if(!error&&data.session){adminSession=data.session;headers.authorization="Bearer "+data.session.access_token;continue;}
-     const expired=new Error("Phiên đăng nhập quản trị đã hết. Hãy bấm Đăng xuất rồi đăng nhập lại.");expired.status=r.status;throw expired;}
+    if(bearer&&attempt===0&&(r.status===401||r.status===403)){
+     headers.authorization="Bearer "+(await renewAdminSession()).access_token;
+     continue;
+    }
     const error=new Error(data.error||("Máy chủ trả lỗi "+r.status));
     error.status=r.status;
     throw error;
@@ -839,6 +889,7 @@ async function api(action,body={},bearer=null){
    // Không tự gửi lại các thao tác tạo tài khoản/đặt mật khẩu: tránh tạo trùng hoặc gửi mật khẩu nhiều lần.
    if(["create-guest","create-member","set-member-password"].includes(action))throw error;
    lastError=error;
+   if(error.sessionEnded)throw error;
    if(error.status&&![502,503,504,429].includes(error.status))throw error;
    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
   }
@@ -874,6 +925,7 @@ async function loadAdminStudio(session){
  try{
   html=(await adminCachedRead("published/main"))?.html;
  }catch(error){
+  if(error.sessionEnded)throw error;
   throw new Error("Không tải được tài liệu từ máy chủ. "+error.message);
  }
  if(typeof html!=="string"||!html.trim()){
@@ -897,6 +949,7 @@ async function loadAdminStudio(session){
   editorSnapshot=await snapshotRead;
   try{await loadDrafts();}catch(error){console.warn("Optional drafts unavailable",error);}
  }catch(error){
+  if(error.sessionEnded)throw error;
   console.warn("Restore admin editing data",error);
   showPreview();
   say("Đang mở tài liệu ở chế độ xem vì chưa tải được dữ liệu chỉnh sửa. Tải lại trang để thử bật chỉnh sửa.");
@@ -1006,12 +1059,12 @@ function billButton(text,onclick,secondary=true){
  return b;
 }
 async function billingRpc(name,args){
- const {data,error}=await client.rpc(name,args);
- if(error){
-  const {data:{session}}=await client.auth.getSession();
-  if(!session||/not authorized|jwt/i.test(error.message))throw new Error("Phiên đăng nhập quản trị đã hết. Hãy bấm Đăng xuất rồi đăng nhập lại.");
-  throw new Error(error.message);
+ let {data,error}=await client.rpc(name,args);
+ if(error&&/not authorized|jwt/i.test(error.message)){
+  await renewAdminSession();
+  ({data,error}=await client.rpc(name,args));
  }
+ if(error)throw new Error(error.message);
  return data;
 }
 async function loadBilling(){
@@ -1243,16 +1296,21 @@ $("billingMemberSearch").oninput=renderBillingMembers;
 $("billingRefresh").onclick=()=>void loadBilling().catch(e=>say("Không tải được số liệu: "+e.message));
 $("billingSettings").onsubmit=async e=>{
  e.preventDefault();
+ const button=$("billingSave");
+ const tell=m=>{$("billingSaveStatus").textContent=m;say(m);};
+ if(button.disabled)return;
  const prices={};
  for(const input of $("billingPrices").querySelectorAll("input[data-plan]")){
   const raw=input.value.trim(),price=raw?Number(raw):null;
-  if(price!==null&&(!Number.isInteger(price)||price<10000||price>100000000))return say("Giá gói "+input.previousElementSibling.textContent+" cần là số nguyên từ 10.000 đến 100.000.000 đồng.");
+  if(price!==null&&(!Number.isInteger(price)||price<10000||price>100000000))return tell("Giá gói "+input.previousElementSibling.textContent+" cần là số nguyên từ 10.000 đến 100.000.000 đồng.");
   prices[input.dataset.plan]=price;
  }
+ button.disabled=true;tell("Đang lưu…");
  try{
   billingData=await billingRpc("kf_admin_set_billing",{p_prices:prices,p_bank_code:$("billingBank").value,p_account_number:$("billingAccount").value,p_account_name:$("billingName").value});
-  renderBilling();say("Đã lưu cài đặt bán hàng.");
- }catch(err){say("Chưa lưu được: "+err.message);}
+  renderBilling();tell("Đã lưu. Trang học viên hiển thị đúng các gói và giá này.");
+ }catch(err){tell("Chưa lưu được: "+err.message);}
+ finally{button.disabled=false;}
 };
 function downloadJSON(data){
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
@@ -1360,6 +1418,14 @@ async function restoreAdminSession(){
   await loadAdminStudio(session);
  }catch(err){
   console.warn("Restore admin session",err);
+  if(err.sessionEnded){
+   // Bỏ mã phiên đã chết để lần tải sau không lặp lại lỗi, rồi đưa về màn hình đăng nhập.
+   await client.auth.signOut({scope:"local"}).catch(()=>{});
+   adminSession=null;
+   $("contentPanel").classList.add("hidden");$("loginPanel").classList.remove("hidden");
+   say(err.message);
+   return;
+  }
   say((err.message||"Không tải được tài liệu.")+" Phiên đăng nhập vẫn được giữ. Vui lòng tải lại trang.");
  }finally{restoring=false;}
 }
