@@ -3,7 +3,7 @@
 <script>(function(){try{if(sessionStorage.getItem("kf_guest_session_v2")||localStorage.getItem("kf_guest_session_v2")||localStorage.getItem("kf-member-auth")){var d=document.documentElement;d.classList.add("kf-restoring");setTimeout(function(){d.classList.remove("kf-restoring")},30000)}}catch(e){}})();</script>
 <style>html.kf-restoring #loginPanel{display:none!important}html:not(.kf-restoring) #restoreNotice{display:none}#restoreNotice{max-width:30rem;margin-inline:auto;text-align:center}</style>
 <script>(function(){var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));if(q.get("admin")==="1"||(h.get("type")==="recovery"&&!q.get("member"))){q.delete("admin");var r=q.toString();location.replace("admin.html"+(r?"?"+r:"")+location.hash);}})();</script>
-<link rel="stylesheet" href="./portal.css?v=member-1"></head>
+<link rel="stylesheet" href="./portal.css?v=bank-1"></head>
 <body><main class="wrap"><header class="site-header"><h1 class="portal-brand" aria-label="Kim Flora Studio"><span class="portal-flower" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="portal-wordmark">Kim <em>Flora</em></span><span class="portal-signature">Studio<small>Màu sắc nở hoa</small></span></h1><nav><a class="portal-link" href="./admin.html">Cổng quản trị</a></nav></header>
 <section class="card" id="restoreNotice" role="status"><p>Đang mở lại phiên làm việc…</p></section>
 <section class="card" id="loginPanel" aria-labelledby="loginTitle"><h2 id="loginTitle">Đăng nhập học viên</h2>
@@ -22,9 +22,9 @@
 <p id="memberSummary"></p>
 <div id="planChoices" class="plan-choices hidden" role="radiogroup" aria-label="Chọn gói"></div>
 <div class="member-plan"><div><h3 id="planName">Gói thành viên</h3><p id="planPrice"></p><p id="planPerks" class="plan-perks">Xem toàn bộ bài học và dùng mọi công cụ phối màu. Gia hạn trước ngày hết hạn được cộng nối tiếp, không mất ngày.</p></div><div class="member-plan-actions"><button id="memberCheckout" type="button">Thanh toán</button><button id="memberOpenLessons" type="button" class="secondary hidden">Vào xem tài liệu</button></div></div>
-<div id="payBox" class="pay-box hidden"><img id="payQr" alt="Mã QR chuyển khoản" width="260" height="260"><div class="pay-info"><h3>Quét mã QR bằng ứng dụng ngân hàng</h3><table class="pay-table"><tbody><tr><th>Ngân hàng</th><td id="payBank"></td></tr><tr><th>Số tài khoản</th><td><span id="payAccount"></span> <button type="button" class="copy-button" data-copy="payAccount">Chép</button></td></tr><tr><th>Chủ tài khoản</th><td id="payName"></td></tr><tr><th>Số tiền</th><td><strong id="payAmount"></strong></td></tr><tr><th>Nội dung</th><td><strong id="payCode"></strong> <button type="button" class="copy-button" data-copy="payCode">Chép</button></td></tr></tbody></table><p class="pay-note">Giữ nguyên số tiền và nội dung chuyển khoản. Tài khoản tự mở trong vài phút sau khi tiền vào; trang này tự cập nhật.</p><p id="payWaiting" class="pay-waiting" role="status">Đang chờ thanh toán…</p></div></div>
+<div id="payBox" class="pay-box hidden"><div class="pay-info"><h3>Thông tin chuyển khoản</h3><p id="payPlan"></p><table class="pay-table"><tbody><tr><th>Ngân hàng</th><td id="payBank"></td></tr><tr><th>Số tài khoản</th><td><strong id="payAccount"></strong> <button type="button" class="copy-button" data-copy="payAccount">Chép</button></td></tr><tr><th>Chủ tài khoản</th><td id="payName"></td></tr><tr><th>Số tiền</th><td><strong id="payAmount"></strong></td></tr><tr><th>Nội dung</th><td><strong id="payCode"></strong> <button type="button" class="copy-button" data-copy="payCode">Chép</button></td></tr></tbody></table><p class="pay-note">Ghi đúng nội dung chuyển khoản để Kim Flora nhận ra đơn của bạn. Gói được mở sau khi Kim Flora kiểm tra đã nhận tiền.</p><p class="pay-waiting" role="status">Đang chờ Kim Flora xác nhận…</p></div></div>
 <div id="memberHistoryBlock" class="member-history hidden"><h3>Lịch sử thanh toán</h3><div id="memberHistory"></div></div>
-<hr><h3>Đổi mật khẩu</h3><label for="memberChangePassword">Mật khẩu mới</label><input id="memberChangePassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự"><div><button id="memberChangePasswordButton" type="button" class="secondary">Đổi mật khẩu</button></div></section>
+<hr><div id="memberRenameBlock" class="hidden"><h3>Đổi tên đăng nhập</h3><label for="memberNewName">Tên đăng nhập mới</label><input id="memberNewName" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="3–40 ký tự: chữ, số, dấu . _ -"><div><button id="memberRenameButton" type="button" class="secondary">Đổi tên đăng nhập</button></div><p id="memberRenameStatus" class="pay-note" role="status"></p></div><h3>Đổi mật khẩu</h3><label for="memberChangePassword">Mật khẩu mới</label><input id="memberChangePassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự"><div><button id="memberChangePasswordButton" type="button" class="secondary">Đổi mật khẩu</button></div><p id="memberPasswordStatus" class="pay-note" role="status"></p></section>
 </main>
 <script type="module">
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
@@ -515,8 +515,7 @@ if(!adminMode&&guestSession){
 }
 
 // ===== Thành viên trả phí =====
-// Tắt thanh toán trực tuyến cho tới khi SePay được kết nối; Kim Flora kích hoạt gói trong trang quản trị.
-const KF_ONLINE_PAYMENT=false;
+// Khách chuyển khoản tay theo thông tin hiện ra; Kim Flora xác nhận đơn trong trang quản trị.
 let memberSession=null,memberState=null,memberPollTimer=null,memberPollUntil=0,memberUser=null,memberPlanId="";
 const tierName={basic:"Cơ bản",pro:"Chuyên nghiệp"};
 const durationText=d=>d===30?"1 tháng":d===365?"1 năm":d+" ngày";
@@ -579,8 +578,8 @@ function renderMember(){
  const email=emailToLogin(memberUser?.email);
  $("memberSummary").textContent=st.active
   ?email+" · Gói còn hạn đến "+memberDate.format(exp)+"."
-  :email+(exp?" · Gói đã hết hạn ngày "+memberDate.format(exp)+". Gia hạn để tiếp tục xem tài liệu.":" · Tài khoản chưa có gói. "+(KF_ONLINE_PAYMENT?"Thanh toán để mở toàn bộ tài liệu.":"Liên hệ Kim Flora để được kích hoạt gói."));
- const plan=selectedPlan(st),ready=KF_ONLINE_PAYMENT&&!!(plan&&plan.price_vnd&&st.bank);
+  :email+(exp?" · Gói đã hết hạn ngày "+memberDate.format(exp)+". Gia hạn để tiếp tục xem tài liệu.":" · Tài khoản chưa có gói. "+"Chọn gói và chuyển khoản để mở toàn bộ tài liệu.");
+ const plan=selectedPlan(st),ready=!!(plan&&plan.price_vnd&&st.bank);
  if(plan)memberPlanId=plan.id;
  const plans=st.plans||[],choices=$("planChoices");
  choices.classList.toggle("hidden",plans.length<2);
@@ -595,18 +594,17 @@ function renderMember(){
   }));
  }
  $("planName").textContent=plan?.name||"Gói thành viên";
- $("planPerks").textContent=planPerks(plan)+(KF_ONLINE_PAYMENT?"":" Liên hệ Kim Flora để đăng ký và kích hoạt gói.");
+ $("planPerks").textContent=planPerks(plan);
  $("planPrice").textContent=plan?.price_vnd?vnd(plan.price_vnd)+" / "+durationText(plan.duration_days):"Kim Flora đang cập nhật bảng giá. Vui lòng quay lại sau.";
  $("memberCheckout").disabled=!ready;
- $("memberCheckout").classList.toggle("hidden",!KF_ONLINE_PAYMENT);
- $("memberCheckout").textContent=plan?(st.active&&st.tier===plan.tier?"Gia hạn thêm "+durationText(plan.duration_days):"Thanh toán "+plan.name):"Thanh toán";
+ $("memberCheckout").classList.toggle("hidden",!ready||(st.order?.plan_id===plan.id&&st.order.amount_vnd===plan.price_vnd));
+ $("memberRenameBlock").classList.toggle("hidden",!isNamedLogin(memberUser?.email));
+ $("memberCheckout").textContent=plan?(st.active&&st.tier===plan.tier?"Gia hạn thêm "+durationText(plan.duration_days):"Chuyển khoản mua gói này"):"Chuyển khoản";
  $("memberOpenLessons").classList.toggle("hidden",!st.active);
- const order=KF_ONLINE_PAYMENT?st.order:null;
+ const order=st.order;
  $("payBox").classList.toggle("hidden",!(order&&st.bank));
  if(order&&st.bank){
-  const q=new URLSearchParams({acc:st.bank.account_number,bank:st.bank.bank_code,amount:String(order.amount_vnd),des:order.code,template:"compact"});
-  const src="https://qr.sepay.vn/img?"+q;
-  if($("payQr").getAttribute("src")!==src)$("payQr").src=src;
+  $("payPlan").textContent="Đơn đang chờ: "+order.plan_name;
   $("payBank").textContent=st.bank.bank_code;
   $("payAccount").textContent=st.bank.account_number;
   $("payName").textContent=st.bank.account_name||"";
@@ -632,10 +630,10 @@ function startMemberPoll(){
     stopMemberPoll();
     $("payBox").classList.add("hidden");
     void loadMemberHistory();
-    say("Đã nhận thanh toán. Gói của bạn còn hạn đến "+memberDate.format(new Date(memberState.expires_at))+".");
+    say("Kim Flora đã xác nhận thanh toán. Gói của bạn còn hạn đến "+memberDate.format(new Date(memberState.expires_at))+".");
    }
   }catch(_){}
- },5000);
+ },20000);
 }
 function showMemberPanel(){
  $("loginPanel").classList.add("hidden");
@@ -786,14 +784,33 @@ $("openMemberAccount").onclick=async()=>{
  try{await refreshMember();}catch(e){say(memberError(e));}
 };
 $("memberLogout").onclick=()=>void memberSignOut("");
+$("memberRenameButton").onclick=async()=>{
+ const button=$("memberRenameButton"),email=loginToEmail($("memberNewName").value);
+ const tell=m=>{$("memberRenameStatus").textContent=m;};
+ if(button.disabled)return;
+ if(!email||!isNamedLogin(email))return tell("Tên đăng nhập cần 3–40 ký tự, chỉ gồm chữ, số và dấu . _ - ở giữa.");
+ const name=emailToLogin(email);
+ if(!confirm("Đổi tên đăng nhập thành “"+name+"”? Lần sau bạn đăng nhập bằng tên mới."))return;
+ button.disabled=true;tell("Đang đổi…");
+ try{
+  await memberApi("member-rename",{name});
+  memberUser={...memberUser,email};
+  $("memberNewName").value="";renderMember();
+  tell("Đã đổi. Từ nay bạn đăng nhập bằng tên: "+name);
+  const {data}=await memberClient.auth.refreshSession();
+  if(data?.session){memberSession=data.session;memberUser=data.session.user;renderMember();}
+ }catch(err){tell(memberError(err));}
+ finally{button.disabled=false;}
+};
 $("memberChangePasswordButton").onclick=async()=>{
+ const say=m=>{$("memberPasswordStatus").textContent=m;};
  const password=$("memberChangePassword").value;
  if(password.length<8)return say("Mật khẩu mới cần ít nhất 8 ký tự.");
  try{
   const {error}=await memberClient.auth.updateUser({password});
   if(error)throw error;
   $("memberChangePassword").value="";
-  say("Đã đổi mật khẩu.");
+  say("Đã đổi mật khẩu. Lần sau bạn đăng nhập bằng mật khẩu mới.");
  }catch(err){say(memberError(err));}
 };
 let checkingMember=false;

@@ -70,6 +70,12 @@ async function adminUserId(req:Request){
 }
 async function isAdmin(req:Request){return (await adminUserId(req))!==null;}
 const memberEmail=(value:unknown)=>{const email=String(value||"").trim().toLowerCase();return email.length<=200&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)?email:null;};
+// Tên đăng nhập không cần email được gắn vào tên miền nội bộ; phải khớp member-name.js.
+const NAME_DOMAIN="@thanhvien.kimflora.invalid";
+const namedEmail=(value:unknown)=>{
+ const name=String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").replace(/\s+/g,"").toLowerCase();
+ return name.length>=3&&name.length<=40&&/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/.test(name)?name+NAME_DOMAIN:null;
+};
 const memberPassword=(value:unknown)=>typeof value==="string"&&value.length>=8&&value.length<=128&&value.trim()===value?value:null;
 // published/snapshot is stored one key per row; assemble it on the server.
 async function readContent(key:string){
@@ -183,7 +189,7 @@ Deno.serve(async req=>{
    // Tạo tài khoản đã xác nhận sẵn: khách không phải chờ email xác nhận.
    const email=String(b.email||"").trim().toLowerCase();
    const password=typeof b.password==="string"?b.password:"";
-   if(email.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return out(400,{error:"Email không hợp lệ."});
+   if(email.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)||email.endsWith(NAME_DOMAIN))return out(400,{error:"Email không hợp lệ."});
    if(password.length<8||password.length>128)return out(400,{error:"Mật khẩu cần từ 8 đến 128 ký tự."});
    const edgeIp=req.headers.get("cf-connecting-ip")?.trim()||"unknown";
    const reservation=await service.rpc("kf_guest_reserve_login",{bucket:await hmac("member-signup:"+edgeIp)});
@@ -195,6 +201,25 @@ Deno.serve(async req=>{
     if(/password/i.test(error.message))return out(400,{error:"Mật khẩu quá yếu. Hãy dùng ít nhất 8 ký tự, có chữ và số."});
     console.error("member-signup",error.message);
     return out(400,{error:"Chưa tạo được tài khoản. Vui lòng thử lại."});
+   }
+   return out(200,{ok:true});
+  }
+  // Thành viên tự đổi tên đăng nhập (chỉ tài khoản dùng tên, không áp dụng cho tài khoản email).
+  if(action==="member-rename"){
+   const user=await memberUser(req);
+   if(!user)return out(401,{error:"Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."});
+   if(!user.email?.endsWith(NAME_DOMAIN))return out(400,{error:"Tài khoản này đăng nhập bằng email, không đổi tên được."});
+   const email=namedEmail(b.name);
+   if(!email)return out(400,{error:"Tên đăng nhập cần 3–40 ký tự, chỉ gồm chữ, số và dấu . _ - ở giữa."});
+   if(email===user.email)return out(400,{error:"Đây đang là tên đăng nhập của bạn."});
+   const reservation=await service.rpc("kf_guest_reserve_login",{bucket:await hmac("member-rename:"+user.id)});
+   if(reservation.error)throw new Error("Rename limiter unavailable");
+   if(reservation.data===null)return out(429,{error:"Thử quá nhiều lần. Vui lòng thử lại sau."});
+   const {error}=await service.auth.admin.updateUserById(user.id,{email,email_confirm:true,user_metadata:{...user.user_metadata,display_name:email.slice(0,-NAME_DOMAIN.length)}});
+   if(error){
+    if(/already|exists|registered/i.test(error.message))return out(409,{error:"Tên đăng nhập này đã có người dùng. Hãy chọn tên khác."});
+    console.error("member-rename",error.message);
+    return out(400,{error:"Chưa đổi được tên đăng nhập. Vui lòng thử lại."});
    }
    return out(200,{ok:true});
   }
