@@ -79,11 +79,11 @@ async function putMany(store, entries) {
   } catch (_) {}
 }
 
-async function hydrate(value, call) {
-  if (value == null) return value;
-  let text = JSON.stringify(value);
-  const hashes = [...new Set(Array.from(text.matchAll(TOKEN_RE), m => m[1]))];
-  if (!hashes.length) return value;
+// Ảnh giữ chỗ: SVG rỗng, không có kích thước riêng nên trình duyệt vẫn dùng width/height của thẻ img.
+export const PLACEHOLDER = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E#kfimg-";
+
+// Lấy ảnh theo mã băm: có sẵn trong bộ nhớ đệm thì dùng, thiếu mới hỏi máy chủ.
+export async function loadImages(call, hashes) {
   const images = await getMany("imgs", hashes);
   const missing = hashes.filter(h => typeof images[h] !== "string");
   for (let i = 0; i < missing.length; i += 40) {
@@ -96,6 +96,15 @@ async function hydrate(value, call) {
     }
     if (fresh.length) await putMany("imgs", fresh);
   }
+  return images;
+}
+
+async function hydrate(value, call) {
+  if (value == null) return value;
+  let text = JSON.stringify(value);
+  const hashes = [...new Set(Array.from(text.matchAll(TOKEN_RE), m => m[1]))];
+  if (!hashes.length) return value;
+  const images = await loadImages(call, hashes);
   if (hashes.some(h => typeof images[h] !== "string")) throw new Error("Thiếu ảnh trong bộ nhớ đệm.");
   text = text.replace(TOKEN_RE, (_, hash) => images[hash]);
   return JSON.parse(text);
@@ -103,7 +112,8 @@ async function hydrate(value, call) {
 
 // call(extra) gửi đúng yêu cầu đọc hiện tại, thêm các trường trong extra.
 // Trả về content_value đầy đủ (giống hệt kiểu đọc cũ).
-export async function readCached(call, key) {
+// deferImages: trả về ngay với ảnh giữ chỗ, trang tự xin ảnh bằng loadImages khi cần (chỉ dùng để xem).
+export async function readCached(call, key, { deferImages = false } = {}) {
   try {
     const cached = (await getMany("docs", [key]))[key];
     const have = cached && typeof cached.version === "string" ? cached.version : undefined;
@@ -116,6 +126,7 @@ export async function readCached(call, key) {
       lite = result.value ?? null;
       if (typeof result.version === "string" && lite != null) await putMany("docs", [[key, { version: result.version, value: lite }]]);
     }
+    if (deferImages) return lite == null ? lite : JSON.parse(JSON.stringify(lite).replace(TOKEN_RE, (_, hash) => PLACEHOLDER + hash));
     return await hydrate(lite, call);
   } catch (error) {
     // Lỗi phân quyền giữ nguyên để trang xử lý như cũ.
