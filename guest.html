@@ -378,7 +378,7 @@ $("adminLogin").onsubmit=async e=>{
   const {data,error}=await client.auth.signInWithPassword({email:$("adminEmail").value,password:$("adminPassword").value});
   if(error)throw error;
   const {data:allowed,error:rpcError}=await client.rpc("kf_is_admin");
-  if(rpcError||allowed!==true){await client.auth.signOut();throw new Error("Tài khoản không được cấp quyền quản trị.");}
+  if(rpcError||allowed!==true){await client.auth.signOut({scope:"local"});throw new Error("Tài khoản không được cấp quyền quản trị.");}
   adminSession=data.session;
   $("adminPassword").value="";
   const [result,snapshot]=await Promise.all([
@@ -475,8 +475,8 @@ $("changeAdminPassword").onclick=async()=>{
 };
 $("logout").onclick=async()=>{
  if(guestSession){try{await api("guest-logout",{session:guestSession,device:guestDevice()});}catch(_){}forgetGuestSession();void clearContentCache();}
- if(adminSession){await client.auth.signOut();adminSession=null;}
- if(memberSession){try{await memberClient.auth.signOut();}catch(_){}memberSession=null;}
+ if(adminSession){await client.auth.signOut({scope:"local"});adminSession=null;}
+ if(memberSession){try{await memberClient.auth.signOut({scope:"local"});}catch(_){}memberSession=null;}
  location.replace(location.pathname);
 };
 // Restore authenticated administrator after a reload or token refresh.
@@ -694,7 +694,8 @@ async function enterMember(session){
 }
 async function memberSignOut(message){
  stopMemberPoll();
- try{await memberClient.auth.signOut();}catch(_){}
+ // scope local: chỉ đăng xuất ở trang này, không làm mất phiên quản trị đang mở ở trang khác.
+ try{await memberClient.auth.signOut({scope:"local"});}catch(_){}
  memberSession=null;memberUser=null;memberState=null;
  void clearContentCache();
  closeMemberContent();
