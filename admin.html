@@ -34,21 +34,19 @@
 <h4 class="billing-h">Thành viên</h4>
 <details class="billing-block" id="memberCreateBlock"><summary>Tạo tài khoản thành viên</summary>
 <div class="billing-form member-create" role="group" aria-label="Tạo tài khoản thành viên">
-<label for="mcName">Tên đăng nhập (tên hiển thị)</label><input id="mcName" maxlength="80" autocomplete="off" data-lpignore="true" data-1p-ignore>
-<label for="mcEmail">Email đăng nhập</label><input id="mcEmail" type="email" maxlength="200" autocomplete="off" data-lpignore="true" data-1p-ignore>
+<label for="mcName">Tên đăng nhập</label><input id="mcName" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ví dụ: kimkim" data-lpignore="true" data-1p-ignore>
 <label for="mcPassword">Mật khẩu</label><div class="secret-row"><input id="mcPassword" type="password" minlength="8" maxlength="128" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore><button type="button" id="mcToggle" class="secondary" aria-pressed="false" aria-controls="mcPassword">Hiện</button><button type="button" id="mcGenerate" class="secondary">Tạo mật khẩu</button></div>
 <label for="mcTier">Gói</label><select id="mcTier"><option value="">Chưa cấp gói</option><option value="basic">Cơ bản</option><option value="pro">Chuyên nghiệp</option></select>
 <label for="mcExpiry">Hạn dùng đến hết ngày</label><input id="mcExpiry" type="date">
-<p class="member-create-note">Khách đăng nhập ở cổng học viên bằng email và mật khẩu. Mật khẩu chỉ hiện một lần sau khi tạo.</p>
+<p class="member-create-note">Khách đăng nhập ở cổng học viên bằng tên và mật khẩu này, không cần email. Mật khẩu chỉ hiện một lần sau khi tạo.</p>
 <button type="button" id="mcCreate">Tạo tài khoản</button><p id="mcStatus" class="billing-note" role="status"></p>
 </div></details>
-<input id="billingMemberSearch" type="search" placeholder="Tìm theo email"><div id="billingMembers" class="billing-table-wrap"></div>
+<input id="billingMemberSearch" type="search" placeholder="Tìm theo tên đăng nhập"><div id="billingMembers" class="billing-table-wrap"></div>
 <button id="billingRefresh" type="button" class="secondary">Tải lại số liệu</button>
 <h3>Đổi mật khẩu quản trị</h3><label for="adminNewPassword">Mật khẩu quản trị mới</label><input id="adminNewPassword" type="password" minlength="12" autocomplete="new-password" placeholder="Tối thiểu 12 ký tự"><button id="changeAdminPassword" class="secondary">Đổi mật khẩu quản trị</button><hr><h3>Xuất bản thay đổi</h3><p>Thay đổi đã lưu trong khung tài liệu sẽ tự đồng bộ lên website khi có kết nối. Chỉ khi hiện “Đã lưu lên website” mới xác nhận máy chủ đã nhận dữ liệu.</p><button id="kfRecoverComposition" type="button" class="secondary">Khôi phục bài Bố cục từ thiết bị này</button><span id="kfRecoverInfo" role="status"></span> <label for="kfImportHtmlFile" style="font-size:13px;font-weight:700;display:block;margin-top:14px">Nhập file index.html mới từ Kim Flora Studio</label><input id="kfImportHtmlFile" type="file" accept=".html,.htm,text/html" style="max-width:100%;margin:6px 0"><button id="kfImportHtml" type="button" class="secondary">Sao chép HTML vào trang quản trị</button><button id="kfBackup" class="secondary">Tải bản sao lưu JSON</button><button id="kfPublish" type="button">Đồng bộ ngay</button></section>
 <dialog id="credDialog" class="cred-dialog" aria-labelledby="credTitle"><h3 id="credTitle">Thông tin đăng nhập</h3><p id="credWarning" class="cred-warning hidden" role="alert"></p>
 <table class="pay-table cred-table"><tbody>
 <tr><th>Tên đăng nhập</th><td><span id="credName"></span></td><td><button type="button" class="copy-button" data-cred="credName">Sao chép</button></td></tr>
-<tr><th>Email đăng nhập</th><td><span id="credEmail"></span></td><td><button type="button" class="copy-button" data-cred="credEmail">Sao chép</button></td></tr>
 <tr><th>Mật khẩu</th><td><code id="credPassword"></code></td><td><button type="button" class="copy-button" data-cred="credPassword">Sao chép</button></td></tr>
 <tr><th>Thời hạn sử dụng</th><td><span id="credExpiry"></span></td><td><button type="button" class="copy-button" data-cred="credExpiry">Sao chép</button></td></tr>
 </tbody></table>
@@ -77,6 +75,7 @@ import {colorCurriculumScript, applyPaletteToneFilter, paletteToneFilterScript, 
 import {colorDesignScript} from "./color-design.js?v=design-2";
 import {applyEditorFontSize,editorFontSizes} from "./editor-font-size.js";
 import {readCached,clearContentCache} from "./kf-content-cache.js?v=2";
+import {loginToEmail,emailToLogin} from "./member-name.js?v=1";
 const url="https://kqoyujqlkanwpdedqljr.supabase.co";
 const key="sb_publishable_jgSqB-1vyxcnojsbKJ3Tmg_8PsoZrvX";
 const client=createClient(url,key);
@@ -1116,7 +1115,7 @@ function renderBilling(){
   "Chưa có doanh thu."));
  $("billingPayments").replaceChildren(billTable(["Thời gian","Thành viên","Mã đơn","Số tiền","Trạng thái"],
   payments.filter(p=>p.status!=="unmatched").slice(0,30).map(p=>tr=>{
-   billCell(tr,"Thời gian",billTime.format(new Date(p.received_at)));billCell(tr,"Thành viên",p.email||"");billCell(tr,"Mã đơn",p.order_code||"");
+   billCell(tr,"Thời gian",billTime.format(new Date(p.received_at)));billCell(tr,"Thành viên",emailToLogin(p.email));billCell(tr,"Mã đơn",p.order_code||"");
    billCell(tr,"Số tiền",billVnd(p.amount_vnd));billCell(tr,"Trạng thái",(statusText[p.status]||p.status)+(p.note?" · "+p.note:""));
   }),"Chưa có giao dịch."));
  renderBillingMembers();
@@ -1124,11 +1123,11 @@ function renderBilling(){
 function renderBillingMembers(){
  const term=$("billingMemberSearch").value.trim().toLowerCase();
  const now=Date.now();
- const list=(billingData?.members||[]).filter(m=>!term||(m.email||"").toLowerCase().includes(term)).slice(0,200);
- $("billingMembers").replaceChildren(billTable(["Email","Ngày đăng ký","Trạng thái","Gói","Hạn dùng","Đã thanh toán","Thao tác"],
+ const list=(billingData?.members||[]).filter(m=>!term||emailToLogin(m.email).toLowerCase().includes(term)).slice(0,200);
+ $("billingMembers").replaceChildren(billTable(["Tên đăng nhập","Ngày đăng ký","Trạng thái","Gói","Hạn dùng","Đã thanh toán","Thao tác"],
   list.map(m=>tr=>{
    const exp=m.expires_at?new Date(m.expires_at):null,active=exp&&exp.getTime()>now;
-   billCell(tr,"Email",m.email||"");billCell(tr,"Ngày đăng ký",billDate.format(new Date(m.created_at)));
+   billCell(tr,"Tên đăng nhập",emailToLogin(m.email));billCell(tr,"Ngày đăng ký",billDate.format(new Date(m.created_at)));
    billCell(tr,"Trạng thái",(active?"Còn hạn":exp?"Hết hạn":"Chưa mua")+(m.email_confirmed?"":" · Chưa xác nhận email")+(m.pending_code?" · Chờ thanh toán "+m.pending_code:""));
    billCell(tr,"Gói",m.tier?(tierLabel[m.tier]||m.tier):"—");
    billCell(tr,"Hạn dùng",exp?billDate.format(exp):"—");billCell(tr,"Đã thanh toán",m.paid_orders+" lần");
@@ -1187,10 +1186,9 @@ $("mcTier").onchange=()=>{
  }
 };
 let credCopiedPassword=false;
-function showCredentials({title,name,email,password,tier,expiresAt,warning}){
+function showCredentials({title,email,password,tier,expiresAt,warning}){
  $("credTitle").textContent=title;
- $("credName").textContent=name||"—";
- $("credEmail").textContent=email;
+ $("credName").textContent=emailToLogin(email);
  $("credPassword").textContent=password;
  $("credExpiry").textContent=describeTerm(tier,expiresAt);
  $("credWarning").textContent=warning||"";
@@ -1211,7 +1209,6 @@ $("credCopyAll").onclick=()=>{
  const text=["Thông tin đăng nhập Học viện Hoa Kim Flora",
   "Trang đăng nhập: "+new URL("guest.html",location.href).href,
   "Tên đăng nhập: "+$("credName").textContent,
-  "Email đăng nhập: "+$("credEmail").textContent,
   "Mật khẩu: "+$("credPassword").textContent,
   "Thời hạn sử dụng: "+$("credExpiry").textContent,
   "Bạn nên đổi mật khẩu trong mục Tài khoản sau lần đăng nhập đầu tiên."].join("\n");
@@ -1219,16 +1216,16 @@ $("credCopyAll").onclick=()=>{
 };
 $("credClose").onclick=()=>$("credDialog").close();
 $("credDialog").addEventListener("close",()=>{
- for(const id of ["credName","credEmail","credPassword","credExpiry","credWarning"])$(id).textContent="";
+ for(const id of ["credName","credPassword","credExpiry","credWarning"])$(id).textContent="";
  if(credCopiedPassword){credCopiedPassword=false;navigator.clipboard?.writeText("").catch(()=>{});}
 });
 $("mcCreate").onclick=async()=>{
  const button=$("mcCreate");
  const tell=m=>{$("mcStatus").textContent=m;say(m);};
  if(button.disabled||!adminSession)return;
- const name=$("mcName").value.trim(),email=$("mcEmail").value.trim().toLowerCase(),password=$("mcPassword").value,tier=$("mcTier").value,day=$("mcExpiry").value;
+ const name=$("mcName").value.trim(),email=loginToEmail($("mcName").value),password=$("mcPassword").value,tier=$("mcTier").value,day=$("mcExpiry").value;
  if(!name)return tell("Nhập tên đăng nhập cho thành viên.");
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return tell("Email đăng nhập chưa hợp lệ.");
+ if(!email)return tell("Tên đăng nhập cần 3–40 ký tự, chỉ gồm chữ, số và dấu . _ - ở giữa.");
  const problem=checkMemberPassword(password);if(problem)return tell(problem);
  let expiresAt=null;
  if(tier){
@@ -1236,22 +1233,22 @@ $("mcCreate").onclick=async()=>{
   expiresAt=new Date(day+"T23:59:59+07:00").toISOString();
   if(new Date(expiresAt).getTime()<=Date.now())return tell("Hạn dùng phải là một ngày trong tương lai.");
  }
- if(!confirm("Tạo tài khoản cho "+email+"?"))return;
+ if(!confirm("Tạo tài khoản với tên đăng nhập “"+emailToLogin(email)+"”?"))return;
  button.disabled=true;tell("Đang tạo tài khoản…");
  try{
   const result=await api("create-member",{name,email,password,tier:tier||null,expires_at:expiresAt},adminSession.access_token);
-  for(const id of ["mcName","mcEmail","mcPassword","mcExpiry"])$(id).value="";
+  for(const id of ["mcName","mcPassword","mcExpiry"])$(id).value="";
   $("mcTier").value="";setSecretVisible($("mcPassword"),$("mcToggle"),false);
   tell("");
-  showCredentials({title:"Đã tạo tài khoản thành viên",name:result.name,email:result.email,password,tier:result.tier,expiresAt:result.expires_at,warning:result.warning});
+  showCredentials({title:"Đã tạo tài khoản thành viên",email:result.email,password,tier:result.tier,expiresAt:result.expires_at,warning:result.warning});
   void loadBilling().catch(()=>{});
- }catch(err){tell("Chưa tạo được tài khoản: "+err.message);}
+ }catch(err){tell("Chưa tạo được tài khoản: "+(err.status===409?"Tên đăng nhập này đã có người dùng. Hãy chọn tên khác.":err.message));}
  finally{button.disabled=false;}
 };
 let pwTarget=null;
 function openNewPassword(member){
  pwTarget=member;
- $("pwFor").textContent="Thành viên: "+(member.email||"");
+ $("pwFor").textContent="Thành viên: "+emailToLogin(member.email);
  $("pwNew").value="";setSecretVisible($("pwNew"),$("pwToggle"),false);
  $("pwDialog").showModal();
 }
@@ -1259,7 +1256,7 @@ $("pwCancel").onclick=()=>$("pwDialog").close();
 let expTarget=null;
 function openExpiry(member){
  expTarget=member;
- $("expFor").textContent="Thành viên: "+(member.email||"");
+ $("expFor").textContent="Thành viên: "+emailToLogin(member.email);
  $("expDate").value=member.expires_at?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Ho_Chi_Minh"}).format(new Date(member.expires_at)):"";
  $("expTier").value=member.tier==="basic"?"basic":"pro";
  $("expDialog").showModal();
@@ -1275,7 +1272,7 @@ $("expSave").onclick=async()=>{
   const at=day?new Date(day+"T23:59:59+07:00").toISOString():null;
   await billingRpc("kf_admin_set_member_expiry",{p_user:member.user_id,p_expires_at:at,p_tier:tier});
   $("expDialog").close();
-  say("Đã cập nhật hạn dùng cho "+member.email+": "+describeTerm(at?tier:null,at)+".");await loadBilling();
+  say("Đã cập nhật hạn dùng cho "+emailToLogin(member.email)+": "+describeTerm(at?tier:null,at)+".");await loadBilling();
  }catch(err){say("Chưa cập nhật được hạn dùng: "+err.message);}
  finally{button.disabled=false;}
 };
@@ -1288,7 +1285,7 @@ $("pwSave").onclick=async()=>{
  try{
   const result=await api("set-member-password",{id:member.user_id,password},adminSession.access_token);
   $("pwDialog").close();
-  showCredentials({title:"Đã cấp mật khẩu mới",name:result.name,email:result.email||member.email,password,tier:member.tier,expiresAt:member.expires_at&&new Date(member.expires_at).getTime()>Date.now()?member.expires_at:null});
+  showCredentials({title:"Đã cấp mật khẩu mới",email:result.email||member.email,password,tier:member.tier,expiresAt:member.expires_at&&new Date(member.expires_at).getTime()>Date.now()?member.expires_at:null});
  }catch(err){say("Chưa đặt được mật khẩu mới: "+err.message);}
  finally{button.disabled=false;}
 };
