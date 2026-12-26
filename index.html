@@ -1,18 +1,235 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>(function(){var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));var toAdmin=q.get("admin")==="1"||(h.get("type")==="recovery"&&!q.get("member"));q.delete("admin");var r=q.toString();location.replace((toAdmin?"admin.html":"guest.html")+(r?"?"+r:"")+location.hash);})();</script>
-  <noscript><meta http-equiv="refresh" content="0;url=./guest.html"></noscript>
-  <title>Kim Flora Studio · Đăng nhập</title>
-  <link rel="stylesheet" href="./portal.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>(function(){var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));
+// Liên kết đăng nhập, khôi phục mật khẩu và quản trị vẫn chuyển thẳng tới cổng tương ứng.
+var toAdmin=q.get("admin")==="1"||(h.get("type")==="recovery"&&!q.get("member"));
+var toGuest=!toAdmin&&(q.get("member")||h.get("access_token")||h.get("error_description"));
+if(toAdmin||toGuest){q.delete("admin");var r=q.toString();location.replace((toAdmin?"admin.html":"guest.html")+(r?"?"+r:"")+location.hash);}})();</script>
+<title>Kim Flora Studio · Học phối màu hoa cho người làm nghề</title>
+<meta name="description" content="Bài học phối màu, bố cục, chăm hoa, trưng bày và bộ công cụ phối màu dành cho người làm hoa và decor ở Việt Nam.">
+<style>
+:root{--ink:#2b211f;--muted:#6b5a55;--brand:#7a4a3a;--accent:#4f46e5;--line:#ead8d3;--soft:#fffaf6;--bg:#ffffff;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}
+body{margin:0;font-size:15px;line-height:1.65;background:var(--bg)}
+a{color:inherit}
+.wrap{width:min(100% - 32px,1120px);margin:0 auto}
+header.top{position:sticky;top:0;z-index:5;background:#fffaf6ee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand b{font:700 22px/1 Georgia,serif;letter-spacing:-.03em;color:var(--brand)}
+.brand small{display:block;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.flower{position:relative;width:34px;height:34px;flex:none}
+.flower i{position:absolute;top:1px;left:11px;width:12px;height:16px;border-radius:68% 68% 56% 56%;transform-origin:50% 16px}
+.flower i:nth-child(1){background:#f3d36a}.flower i:nth-child(2){background:#f8b195;transform:rotate(72deg)}.flower i:nth-child(3){background:#8fbc8f;transform:rotate(144deg)}.flower i:nth-child(4){background:#e63946;transform:rotate(216deg)}.flower i:nth-child(5){background:#581845;transform:rotate(288deg)}
+.flower::after{content:"";position:absolute;inset:13px;border-radius:50%;background:#fffaf6;border:1px solid #71506c55}
+nav.actions{display:flex;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 18px;border-radius:10px;font-weight:700;font-size:15px;text-decoration:none;border:0;cursor:pointer}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.ghost{background:#f3ece9;color:#4a2f28}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+h1{font-size:clamp(26px,4.4vw,40px);line-height:1.2;margin:0 0 14px;letter-spacing:-.01em}
+h2{font-size:20px;line-height:1.3;margin:0 0 6px}
+h3{font-size:17px;line-height:1.35;margin:0 0 6px}
+p{margin:0 0 10px;color:var(--muted)}
+section{padding:56px 0}
+.hero{background:linear-gradient(180deg,#fffaf6,#fff)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px;align-items:center}
+.hero p.lead{font-size:17px;color:#4e403c;max-width:34em}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.hero-card{border:1px solid var(--line);border-radius:16px;background:#fff;padding:18px;box-shadow:0 18px 40px #4a233c14}
+.hero-card .label{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:10px}
+.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.sw{border-radius:10px;aspect-ratio:3/4;display:flex;align-items:flex-end;padding:6px;font-size:11px;font-weight:700;line-height:1.25}
+.ratio{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:14px 0 6px}
+.ratio span{display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.section-head{max-width:640px;margin-bottom:24px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:18px;background:#fff}
+.card p{margin:0}
+.muted-bg{background:var(--soft)}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tool{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+.tool .shot{padding:16px;background:#fbf6f3;border-bottom:1px solid var(--line)}
+.tool .body{padding:14px 16px}
+.map{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.map span{aspect-ratio:1;border-radius:4px}
+.mix{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid var(--line)}
+.mix th,.mix td{border:1px solid var(--line);padding:7px 9px;text-align:left}
+.mix th{background:#f8f1ee;font-weight:700}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #0000001a}
+.age{display:grid;gap:8px}
+.age div{display:flex;align-items:center;gap:10px;font-size:14px}
+.age b{flex:0 0 7.5em;font-weight:700;color:var(--ink)}
+.age em{display:flex;flex:1;height:22px;border-radius:6px;overflow:hidden}
+.age em span{flex:1}
+.lessons{display:flex;flex-wrap:wrap;gap:8px}
+.lessons span{padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:14px;color:#4e403c}
+.prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.price{border:1px solid var(--line);border-radius:16px;padding:22px;background:#fff;display:flex;flex-direction:column;gap:10px}
+.price.pro{border-color:#d8a398;background:var(--soft);box-shadow:0 14px 34px #4a233c12}
+.price ul{margin:0;padding-left:18px;color:#4e403c}
+.price li{margin:3px 0}
+.amount{display:grid;gap:6px;margin:4px 0 6px}
+.amount div{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.amount strong{font-size:17px;color:var(--brand)}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--brand);color:#fff;font-size:12px;font-weight:700;vertical-align:3px;margin-left:6px}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:0;list-style:none;margin:0}
+.steps li{counter-increment:s;border:1px solid var(--line);border-radius:14px;padding:18px;background:#fff}
+.steps li::before{content:counter(s);display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;font-weight:800;align-items:center;justify-content:center;margin-bottom:8px}
+details{border:1px solid var(--line);border-radius:12px;padding:0 16px;background:#fff;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center}
+details p{padding-bottom:14px}
+footer{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:space-between}
+@media (max-width:860px){
+ .hero .wrap,.tools,.prices{grid-template-columns:1fr}
+ .grid3,.steps{grid-template-columns:1fr}
+ section{padding:40px 0}
+}
+@media (max-width:420px){
+ nav.actions .btn.ghost{display:none}
+ .swatches{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .brand small{display:none}
+}
+</style>
 </head>
 <body>
-  <main class="wrap">
-    <h1>Kim Flora Studio</h1>
-    <p><a href="./guest.html">Đăng nhập học viên</a></p>
-    <p><a href="./admin.html">Cổng quản trị</a></p>
-  </main>
+<header class="top"><div class="wrap">
+ <a class="brand" href="./" aria-label="Kim Flora Studio"><span class="flower" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span><b>Kim Flora</b><small>Studio</small></span></a>
+ <nav class="actions"><a class="btn ghost" href="./guest.html">Đăng nhập</a><a class="btn primary" href="./guest.html?member=signup">Đăng ký</a></nav>
+</div></header>
+
+<main>
+<section class="hero"><div class="wrap">
+ <div>
+  <h1>Phối màu hoa đẹp, chắc tay và có lý do</h1>
+  <p class="lead">Bài học và công cụ phối màu dành cho người làm hoa, cắm hoa sự kiện và decor. Từ chọn màu theo dịp, theo lứa tuổi, đến bố cục, chăm hoa, trưng bày, chụp ảnh và giao hàng.</p>
+  <div class="cta"><a class="btn primary" href="./guest.html?member=signup">Tạo tài khoản</a><a class="btn ghost" href="#bang-gia">Xem bảng giá</a></div>
+ </div>
+ <div class="hero-card" aria-label="Ví dụ một bảng phối màu">
+  <div class="label">Bảng phối màu · Bó cưới tông pastel</div>
+  <div class="swatches">
+   <div class="sw" style="background:#F4DCD6;color:#5a3a33">Hồng phấn</div>
+   <div class="sw" style="background:#F6EBDD;color:#5a4a33">Kem</div>
+   <div class="sw" style="background:#E9B7A9;color:#4a2b24">Hồng đào</div>
+   <div class="sw" style="background:#C9D6C1;color:#2f4029">Xanh bạc</div>
+   <div class="sw" style="background:#8FA58A;color:#fff">Lá bạch đàn</div>
+   <div class="sw" style="background:#B98A9A;color:#fff">Tím hồng</div>
+  </div>
+  <div class="ratio" aria-hidden="true"><span style="flex:4;background:#F4DCD6"></span><span style="flex:2.5;background:#F6EBDD"></span><span style="flex:1.5;background:#E9B7A9"></span><span style="flex:1.2;background:#8FA58A"></span><span style="flex:.8;background:#B98A9A"></span></div>
+  <div class="legend"><span><i style="background:#F4DCD6"></i>Hoa chính</span><span><i style="background:#F6EBDD"></i>Hoa phụ</span><span><i style="background:#E9B7A9"></i>Điểm nhấn</span><span><i style="background:#8FA58A"></i>Lá nền</span><span><i style="background:#B98A9A"></i>Chi tiết</span></div>
+ </div>
+</div></section>
+
+<section><div class="wrap">
+ <div class="section-head"><h2>Bạn nhận được gì</h2><p>Kiến thức viết theo thực tế nghề hoa và decor ở Việt Nam, đi kèm công cụ để áp dụng ngay vào từng đơn.</p></div>
+ <div class="grid3">
+  <div class="card"><h3>Phối màu có hệ thống</h3><p>Vai trò từng màu trong bó hoa, tỷ lệ chính phụ, cách chọn theo dịp, theo người nhận và theo không gian.</p></div>
+  <div class="card"><h3>Bố cục và kỹ thuật</h3><p>Bố cục bó, giỏ, kệ, tráp; chọn hoa, dưỡng hoa và xử lý hoa nhanh tàn.</p></div>
+  <div class="card"><h3>Bán hàng chuyên nghiệp hơn</h3><p>Nhận đơn, đóng gói, vận chuyển, trưng bày cửa hàng, chụp ảnh và quay video sản phẩm.</p></div>
+ </div>
+</div></section>
+
+<section class="muted-bg"><div class="wrap">
+ <div class="section-head"><h2>Bộ công cụ phối màu</h2><p>Có trong gói Chuyên nghiệp. Bảng phối bạn tạo được lưu theo tài khoản, mở máy nào cũng thấy.</p></div>
+ <div class="tools">
+  <article class="tool">
+   <div class="shot"><div class="age">
+    <div><b>Em bé, sinh nhật bé</b><em><span style="background:#F7E3A3"></span><span style="background:#BFD8EA"></span><span style="background:#F5C8C8"></span><span style="background:#FFFFFF"></span></em></div>
+    <div><b>Người yêu, kỷ niệm</b><em><span style="background:#B3001B"></span><span style="background:#E8738A"></span><span style="background:#F3D5D5"></span><span style="background:#556B2F"></span></em></div>
+    <div><b>Mừng thọ, kính biếu</b><em><span style="background:#C9A227"></span><span style="background:#8B1E1E"></span><span style="background:#E9D8A6"></span><span style="background:#4B5D3A"></span></em></div>
+   </div></div>
+   <div class="body"><h3>Phối theo lứa tuổi và dịp</h3><p>Gợi ý bộ màu theo người nhận và dịp tặng, kèm tỷ lệ phân bổ cho từng vai trò hoa, lá.</p></div>
+  </article>
+  <article class="tool">
+   <div class="shot"><div class="map" aria-hidden="true">
+    <span style="background:#7B1E2B"></span><span style="background:#B3243A"></span><span style="background:#D94F5C"></span><span style="background:#EE8C8A"></span><span style="background:#F6C1B8"></span><span style="background:#FBE3DA"></span><span style="background:#8A4B12"></span><span style="background:#C8742A"></span><span style="background:#E9A05C"></span><span style="background:#F4C98F"></span><span style="background:#F9E2BE"></span><span style="background:#FDF3E3"></span>
+    <span style="background:#5E5A12"></span><span style="background:#9A9431"></span><span style="background:#C7C15A"></span><span style="background:#E6E19A"></span><span style="background:#F2EFC8"></span><span style="background:#FAF8E6"></span><span style="background:#1F4D2B"></span><span style="background:#3D7A4A"></span><span style="background:#6FA37A"></span><span style="background:#A6CBAE"></span><span style="background:#D3E6D7"></span><span style="background:#EEF6F0"></span>
+    <span style="background:#1C3A5E"></span><span style="background:#2F5F8F"></span><span style="background:#5C8BBE"></span><span style="background:#94B6DA"></span><span style="background:#C6D9EE"></span><span style="background:#E8F0F9"></span><span style="background:#3F2357"></span><span style="background:#6A3F8C"></span><span style="background:#9673B8"></span><span style="background:#BFA6D6"></span><span style="background:#DFD2EB"></span><span style="background:#F3EDF8"></span>
+   </div></div>
+   <div class="body"><h3>Bản đồ màu và Pantone</h3><p>Tra màu theo họ màu và độ sáng, dịu, trung tính, đậm. Đối chiếu mã Pantone khi làm việc với khách hoặc nhà cung cấp.</p></div>
+  </article>
+  <article class="tool">
+   <div class="shot"><table class="mix"><thead><tr><th>Màu cần pha</th><th>Vật liệu</th></tr></thead><tbody>
+    <tr><td><span class="dot" style="background:#E9B7A9"></span>Hồng đào</td><td>Sơn xịt, acrylic, thuốc nhuộm</td></tr>
+    <tr><td><span class="dot" style="background:#8FA58A"></span>Xanh bạch đàn</td><td>Sơn xịt, acrylic</td></tr>
+   </tbody></table></div>
+   <div class="body"><h3>Pha màu thực hành</h3><p>Công thức pha cho sơn xịt, thuốc nhuộm và acrylic, cách chọn vật liệu màu theo chất liệu.</p></div>
+  </article>
+  <article class="tool">
+   <div class="shot"><div class="lessons"><span>Hoa chính</span><span>Hoa phụ</span><span>Hoa điểm nhấn</span><span>Hoa đệm</span><span>Lá nền</span><span>Lá rủ</span><span>Chi tiết khô</span></div></div>
+   <div class="body"><h3>Vai trò hoa và lá</h3><p>Hiểu từng loại hoa, lá đứng ở vai trò nào để chọn đúng số lượng và vị trí trong thiết kế.</p></div>
+  </article>
+ </div>
+</div></section>
+
+<section><div class="wrap">
+ <div class="section-head"><h2>Các bài học</h2><p>Có trong cả hai gói.</p></div>
+ <div class="lessons">
+  <span>Phối màu và chọn màu</span><span>Đọc màu và cảm giác</span><span>5 nhóm màu hình ảnh</span><span>Nguyên tắc và tỷ lệ</span><span>Bố cục và thiết kế</span><span>Chọn hoa, dưỡng hoa, kỹ thuật</span><span>Thư viện hoa lá</span><span>Giỏ trái cây và tráp cưới</span><span>Nhận đơn, đóng gói, vận chuyển</span><span>Trưng bày và chụp ảnh</span><span>Chụp ảnh, chỉnh ảnh và video</span><span>Dùng ChatGPT trong công việc</span>
+ </div>
+</div></section>
+
+<section class="muted-bg" id="bang-gia"><div class="wrap">
+ <div class="section-head"><h2>Bảng giá</h2><p>Chọn tháng để dùng thử, chọn năm để tiết kiệm. Nâng từ Cơ bản lên Chuyên nghiệp lúc nào cũng được, số ngày còn lại được quy đổi.</p></div>
+ <div class="prices">
+  <div class="price"><h3>Cơ bản</h3>
+   <ul><li>Toàn bộ bài học</li><li>Thư viện hoa lá</li><li>Xem trên điện thoại và máy tính</li></ul>
+   <div class="amount" id="price-basic"><div><span>Đang cập nhật giá</span></div></div>
+   <a class="btn ghost" href="./guest.html?member=signup">Đăng ký gói Cơ bản</a>
+  </div>
+  <div class="price pro"><h3>Chuyên nghiệp<span class="tag">Đầy đủ</span></h3>
+   <ul><li>Mọi thứ trong gói Cơ bản</li><li>Toàn bộ công cụ phối màu</li><li>Lưu bảng phối màu theo tài khoản</li></ul>
+   <div class="amount" id="price-pro"><div><span>Đang cập nhật giá</span></div></div>
+   <a class="btn primary" href="./guest.html?member=signup">Đăng ký gói Chuyên nghiệp</a>
+  </div>
+ </div>
+</div></section>
+
+<section><div class="wrap">
+ <div class="section-head"><h2>Đăng ký thế nào</h2></div>
+ <ol class="steps">
+  <li><h3>Tạo tài khoản</h3><p>Đăng ký bằng email và mật khẩu, không cần chờ thư xác nhận.</p></li>
+  <li><h3>Chọn gói, quét QR</h3><p>Chọn gói tháng hoặc năm. Quét mã QR bằng ứng dụng ngân hàng, giữ nguyên số tiền và nội dung chuyển khoản.</p></li>
+  <li><h3>Vào học ngay</h3><p>Tài khoản mở sau khi Kim Flora nhận được tiền. Trang tự cập nhật, không cần tải lại.</p></li>
+ </ol>
+</div></section>
+
+<section class="muted-bg"><div class="wrap">
+ <div class="section-head"><h2>Câu hỏi thường gặp</h2></div>
+ <details><summary>Một tài khoản dùng được trên mấy máy?</summary><p>Đăng nhập được trên nhiều máy, nhưng mỗi lúc chỉ xem trên một máy. Mở máy mới thì máy cũ tự đóng.</p></details>
+ <details><summary>Hết hạn thì sao?</summary><p>Tài liệu tạm khóa cho tới khi bạn gia hạn. Bảng phối màu đã lưu của gói Chuyên nghiệp vẫn được giữ trên máy chủ.</p></details>
+ <details><summary>Gia hạn sớm có bị mất ngày không?</summary><p>Không. Gia hạn trước ngày hết hạn được cộng nối tiếp vào thời hạn đang có.</p></details>
+ <details><summary>Chuyển khoản rồi mà chưa mở?</summary><p>Kiểm tra lại số tiền và nội dung chuyển khoản. Nếu vẫn chưa mở, hãy nhắn Kim Flora kèm ảnh giao dịch.</p></details>
+</div></section>
+</main>
+
+<footer><div class="wrap"><span>© Kim Flora Studio</span><span><a href="./guest.html">Đăng nhập</a> · <a href="./guest.html?member=signup">Đăng ký</a></span></div></footer>
+
+<script>
+(function(){
+ var url="https://kqoyujqlkanwpdedqljr.supabase.co/rest/v1/rpc/kf_public_plans";
+ var key="sb_publishable_jgSqB-1vyxcnojsbKJ3Tmg_8PsoZrvX";
+ var fmt=new Intl.NumberFormat("vi-VN");
+ function label(d){return d>=360?"1 năm":(d>=28&&d<=31?"1 tháng":d+" ngày");}
+ fetch(url,{method:"POST",headers:{apikey:key,authorization:"Bearer "+key,"content-type":"application/json"},body:"{}"})
+  .then(function(r){return r.ok?r.json():[];}).then(function(plans){
+   ["basic","pro"].forEach(function(t){
+    var list=(plans||[]).filter(function(p){return p.tier===t&&p.price_vnd;});
+    if(!list.length)return;
+    var box=document.getElementById("price-"+t);box.textContent="";
+    list.forEach(function(p){
+     var row=document.createElement("div");var a=document.createElement("span");a.textContent=label(p.duration_days);
+     var b=document.createElement("strong");b.textContent=fmt.format(p.price_vnd)+" đ";row.append(a,b);box.append(row);
+    });
+   });
+  }).catch(function(){});
+})();
+</script>
 </body>
 </html>

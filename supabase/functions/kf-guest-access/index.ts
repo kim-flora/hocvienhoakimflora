@@ -1,4 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import * as parse5 from "npm:parse5@7.2.1";
+import * as acorn from "npm:acorn@8.14.0";
+import { makeBasicHtml } from "./tier.js";
 const url=Deno.env.get("SUPABASE_URL")!;
 const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anonKey=Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -104,7 +107,14 @@ async function memberAccess(req:Request,device:string,claim:boolean){
  if(error)throw new Error("Member access unavailable");
  if(!data?.active)return {code:402,error:"Tài khoản chưa có gói hoặc gói đã hết hạn."};
  if(!data.device_ok)return {code:409,error:"Tài khoản vừa được mở trên một thiết bị khác. Mỗi tài khoản chỉ xem trên một thiết bị cùng lúc."};
- return {code:200};
+ return {code:200,tier:data.tier==="basic"?"basic":"pro"};
+}
+// Gói Cơ bản: máy chủ gỡ công cụ khỏi trang trước khi gửi. Giữ bản đã xử lý gần nhất trong bộ nhớ.
+let basicCache:{hash:string,html:string}|null=null;
+async function basicHtml(html:string){
+ const hash=await digest(html);
+ if(basicCache?.hash!==hash)basicCache={hash,html:makeBasicHtml(html,{parse5,acorn})};
+ return basicCache.html;
 }
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{headers:cors});
@@ -151,10 +161,13 @@ Deno.serve(async req=>{
   if(action==="member-read"||action==="member-status"){
    const access=await memberAccess(req,device,action==="member-read");
    if(access.code!==200)return out(access.code,{error:access.error});
-   if(action==="member-status")return out(200,{ok:true});
+   if(action==="member-status")return out(200,{ok:true,tier:access.tier??"pro"});
    const key=String(b.key||"");
    if(!/^published\/[A-Za-z0-9_-]{1,100}$/.test(key))return out(400,{error:"Khóa nội dung không hợp lệ."});
-   return out(200,{value:await readContent(key)});
+   const value=await readContent(key) as Record<string,unknown>|null;
+   if(key==="published/main"&&access.tier==="basic"&&typeof value?.html==="string")
+    return out(200,{value:{...value,html:await basicHtml(value.html)},tier:"basic"});
+   return out(200,{value,tier:access.tier??"pro"});
   }
   if(!await isAdmin(req))return out(403,{error:"Chỉ quản trị viên có quyền thực hiện."});
   if(action==="create-guest"){

@@ -364,3 +364,22 @@ button:disabled { cursor: wait; opacity: .7; }
   .billing-table td:last-child { border-bottom: 0; }
   .billing-table td::before { content: attr(data-label); font-weight: 700; color: #475569; }
 }
+
+/* Chọn gói */
+.member-open { margin: .75rem 0 0; }
+.plans-title { margin: 1.25rem 0 .5rem !important; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .875rem; }
+.plan-card { display: flex; flex-direction: column; gap: .5rem; padding: 1rem 1.125rem; border: 1px solid var(--border); border-radius: .875rem; background: #fff; }
+.plan-card.plan-pro { border-color: #d8a398; background: #fffaf6; }
+.plan-card.plan-current { box-shadow: 0 0 0 2px #7a4a3a33; }
+.plan-card h4 { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 1.0625rem; color: #3f2a26; }
+.plan-badge { padding: .125rem .5rem; border-radius: 999px; background: #7a4a3a; color: #fff; font-size: .75rem; font-weight: 700; }
+.plan-card ul { margin: 0; padding-left: 1.125rem; color: #475569; font-size: .9375rem; line-height: 1.55; }
+.plan-actions { display: grid; gap: .5rem; margin-top: auto; }
+.plan-actions button { display: flex; justify-content: center; align-items: baseline; gap: .25rem; width: 100%; }
+.plan-actions button strong { font-size: 1rem; }
+.plan-small { margin: 0; font-size: .8125rem; }
+.plan-note { font-size: .875rem; margin: .75rem 0 0; }
+.pay-plan { margin: .25rem 0 .5rem; font-weight: 700; color: #3f2a26; }
+#payCancel { margin-top: .25rem; }
+.billing-prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 1rem; }
