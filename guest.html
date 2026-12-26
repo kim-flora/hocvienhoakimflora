@@ -7,9 +7,9 @@
 <body><main class="wrap"><header class="site-header"><h1 class="portal-brand" aria-label="Kim Flora Studio"><span class="portal-flower" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="portal-wordmark">Kim <em>Flora</em></span><span class="portal-signature">Studio<small>Màu sắc nở hoa</small></span></h1><nav><a class="portal-link" href="./admin.html">Cổng quản trị</a></nav></header>
 <section class="card" id="restoreNotice" role="status"><p>Đang mở lại phiên làm việc…</p></section>
 <section class="card" id="loginPanel" aria-labelledby="loginTitle"><h2 id="loginTitle">Đăng nhập học viên</h2>
-<p id="loginInfo">Đăng nhập bằng email để xem tài liệu và quản lý gói thành viên.</p>
+<p id="loginInfo">Nhập tên đăng nhập và mật khẩu Kim Flora đã gửi để xem tài liệu và quản lý gói thành viên.</p>
 <div class="member-tabs" role="tablist"><button type="button" role="tab" id="tabMember" aria-selected="true">Thành viên</button><button type="button" role="tab" id="tabGuest" aria-selected="false">Mã học viên cũ</button></div>
-<form id="memberLogin"><label for="memberEmail">Email</label><input id="memberEmail" type="email" autocomplete="username" required maxlength="200"><label for="memberPassword">Mật khẩu</label><input id="memberPassword" type="password" autocomplete="current-password" required minlength="8" maxlength="128"><div><button type="submit">Đăng nhập</button><button type="button" class="secondary" id="showSignup">Tạo tài khoản mới</button></div><p class="member-links"><button type="button" class="link-button" id="forgotMemberPassword">Quên mật khẩu?</button></p></form>
+<form id="memberLogin"><label for="memberEmail">Tên đăng nhập hoặc email</label><input id="memberEmail" type="text" autocapitalize="none" spellcheck="false" autocomplete="username" required maxlength="200"><label for="memberPassword">Mật khẩu</label><input id="memberPassword" type="password" autocomplete="current-password" required minlength="8" maxlength="128"><div><button type="submit">Đăng nhập</button><button type="button" class="secondary" id="showSignup">Tạo tài khoản mới</button></div><p class="member-links"><button type="button" class="link-button" id="forgotMemberPassword">Quên mật khẩu?</button></p></form>
 <form id="memberSignup" class="hidden"><label for="signupEmail">Email</label><input id="signupEmail" type="email" autocomplete="email" required maxlength="200"><label for="signupPassword">Mật khẩu</label><input id="signupPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Tối thiểu 8 ký tự"><label for="signupConfirm">Nhập lại mật khẩu</label><input id="signupConfirm" type="password" autocomplete="new-password" required minlength="8" maxlength="128"><div><button type="submit">Đăng ký</button><button type="button" class="secondary" id="backToLogin">Đã có tài khoản</button></div></form>
 <form id="memberRecovery" class="hidden"><label for="memberNewPassword">Mật khẩu mới</label><input id="memberNewPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128"><label for="memberNewConfirm">Nhập lại mật khẩu mới</label><input id="memberNewConfirm" type="password" autocomplete="new-password" required minlength="8" maxlength="128"><div><button type="submit">Lưu mật khẩu mới</button></div></form>
 <form id="guestLogin" class="hidden"><label for="guestName">Tên học viên</label><input id="guestName" autocomplete="username" required maxlength="120"><label for="guestPassword">Mật khẩu truy cập</label><input id="guestPassword" type="password" autocomplete="current-password" required minlength="12" maxlength="256"><div><button type="submit">Vào xem tài liệu</button></div></form>
@@ -32,6 +32,7 @@ import {captureLocalSnapshot,downloadSnapshotFile} from "./supabase/kim-flora-sy
 import {colorCurriculumScript, applyPaletteToneFilter, paletteToneFilterScript, savedPaletteLibraryScript} from "./color-curriculum.js?v=palette-library-2";
 import {colorDesignScript} from "./color-design.js?v=design-2";
 import {readCached,clearContentCache} from "./kf-content-cache.js?v=2";
+import {loginToEmail,emailToLogin,isNamedLogin} from "./member-name.js?v=1";
 const url="https://kqoyujqlkanwpdedqljr.supabase.co";
 const key="sb_publishable_jgSqB-1vyxcnojsbKJ3Tmg_8PsoZrvX";
 const client=createClient(url,key,{auth:{detectSessionInUrl:false}});
@@ -538,7 +539,7 @@ function showLoginMode(mode){
  for(const id of memberForms)$(id).classList.toggle("hidden",!member||id!=="memberLogin");
  $("guestLogin").classList.toggle("hidden",member);
  $("loginTitle").textContent=member?"Đăng nhập thành viên":"Đăng nhập học viên";
- $("loginInfo").textContent=member?"Đăng nhập bằng email để xem tài liệu và quản lý gói thành viên.":"Nhập tên học viên và mật khẩu do Kim Flora cấp. Sau lần đăng nhập đầu tiên, hãy dùng lại cùng trình duyệt.";
+ $("loginInfo").textContent=member?"Nhập tên đăng nhập và mật khẩu Kim Flora đã gửi để xem tài liệu và quản lý gói thành viên.":"Nhập tên học viên và mật khẩu do Kim Flora cấp. Sau lần đăng nhập đầu tiên, hãy dùng lại cùng trình duyệt.";
  say("");
 }
 function showMemberForm(id,title,info){
@@ -553,7 +554,7 @@ $("showSignup").onclick=()=>{showMemberForm("memberSignup","Tạo tài khoản t
 $("backToLogin").onclick=()=>showLoginMode("member");
 function memberError(e){
  const m=String(e?.message||e||"");
- if(/invalid login credentials/i.test(m))return "Email hoặc mật khẩu không đúng.";
+ if(/invalid login credentials/i.test(m))return "Tên đăng nhập hoặc mật khẩu không đúng.";
  if(/email not confirmed/i.test(m))return "Email chưa được xác nhận. Hãy mở thư xác nhận (kiểm tra cả mục Spam) hoặc liên hệ Kim Flora.";
  if(/already registered|already exists/i.test(m))return "Email này đã có tài khoản. Hãy đăng nhập hoặc dùng Quên mật khẩu.";
  if(/rate limit|too many/i.test(m))return "Thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.";
@@ -575,7 +576,7 @@ async function refreshMember(){
 function renderMember(){
  const st=memberState||{};
  const exp=st.expires_at?new Date(st.expires_at):null;
- const email=memberUser?.email||"";
+ const email=emailToLogin(memberUser?.email);
  $("memberSummary").textContent=st.active
   ?email+" · Gói còn hạn đến "+memberDate.format(exp)+"."
   :email+(exp?" · Gói đã hết hạn ngày "+memberDate.format(exp)+". Gia hạn để tiếp tục xem tài liệu.":" · Tài khoản chưa có gói. "+(KF_ONLINE_PAYMENT?"Thanh toán để mở toàn bộ tài liệu.":"Liên hệ Kim Flora để được kích hoạt gói."));
@@ -710,7 +711,9 @@ $("memberLogin").onsubmit=async e=>{
  const button=e.submitter||$("memberLogin").querySelector("button[type=submit]");
  if(button.disabled)return;button.disabled=true;say("Đang đăng nhập…");
  try{
-  const {data,error}=await memberClient.auth.signInWithPassword({email:$("memberEmail").value.trim(),password:$("memberPassword").value});
+  const email=loginToEmail($("memberEmail").value);
+  if(!email)throw new Error("Tên đăng nhập hoặc mật khẩu không đúng.");
+  const {data,error}=await memberClient.auth.signInWithPassword({email,password:$("memberPassword").value});
   if(error)throw error;
   $("memberPassword").value="";
   await enterMember(data.session);
@@ -735,8 +738,10 @@ $("memberSignup").onsubmit=async e=>{
  finally{button.disabled=false;}
 };
 $("forgotMemberPassword").onclick=async()=>{
- const email=$("memberEmail").value.trim();
- if(!email)return say("Nhập email của bạn trước, rồi bấm Quên mật khẩu.");
+ const login=$("memberEmail").value.trim();
+ if(!login)return say("Nhập tên đăng nhập hoặc email trước, rồi bấm Quên mật khẩu.");
+ const email=loginToEmail(login);
+ if(!email||isNamedLogin(email))return say("Tài khoản dùng tên đăng nhập: hãy liên hệ Kim Flora để được cấp mật khẩu mới.");
  try{
   const {error}=await memberClient.auth.resetPasswordForEmail(email,{redirectTo:memberPageUrl+"?member=recovery"});
   if(error)throw error;
